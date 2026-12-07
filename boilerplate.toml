@@ -1,0 +1,1175 @@
+schema_version = 4
+placeholder_syntax = "exact uppercase tokens enclosed in double braces; never store secret values here"
+
+[features.http]
+default = true
+documents = ["CONTRACTS.md"]
+artifacts = ["backend aiohttp listener", "backend health/version/API routes"]
+
+[features.browser_ui]
+default = true
+documents = ["FRONTEND.md"]
+artifacts = ["browser UI source", "selected static publication", "selected browser session policy"]
+mode = "static-no-build"
+allowed_modes = ["static-no-build", "bundled"]
+session_mode = "opaque"
+allowed_session_modes = ["opaque", "signed"]
+
+[features.database]
+default = true
+documents = ["DATABASE-SETUP.md"]
+artifacts = ["backend asyncpg pool", "backend-owned SQL migrations", "backend database secret"]
+ownership = "single-owner"
+allowed_ownership = ["single-owner", "separate-migration"]
+tls = false
+
+[features.websockets]
+default = true
+documents = ["CONTRACTS.md"]
+artifacts = ["aiohttp WebSocket route on backend HTTP and selected client/auth contract", "nginx WebSocket proxy when managed nginx is selected"]
+listener = "backend http"
+client_mode = "browser_cookie"
+allowed_client_modes = ["browser_cookie", "native_bearer"]
+
+[features.workers]
+default = false
+documents = ["BACKEND.md"]
+artifacts = ["job registry", "job descriptors", "worker tests"]
+
+[features.rabbitmq]
+default = false
+documents = ["RABBITMQ.md"]
+artifacts = ["aio-pika", "broker secret", "selected-style topology contract", "broker provisioning", "human-facing existing-cluster user/vhost/permission access request and verification runbook"]
+interaction_style = "command_event"
+style_rule = "One backend-wide style applies to every broker flow; command_event has no RPC reply queues/implementation/tests, while rpc creates transient reply queues only for actual caller waits and retains RPC tests"
+allowed_interaction_styles = ["command_event", "rpc"]
+
+[features.ai]
+default = false
+documents = ["INTEGRATIONS.md"]
+artifacts = ["aiohttp provider client", "provider token secret", "provider JSON schemas", "per-flow outbound-field registry"]
+action_mode = "inference_only"
+allowed_action_modes = ["inference_only", "proposed_actions"]
+
+[features.vector_store]
+default = false
+documents = ["INTEGRATIONS.md"]
+artifacts = ["qdrant-client", "collection configuration"]
+access = "read_write"
+allowed_access = ["read_only", "read_write"]
+auth = "none"
+allowed_auth = ["none", "api_key"]
+
+[features.telegram]
+default = false
+documents = ["OPTIONAL-TELEGRAM.md"]
+artifacts = ["bot mode: hash-locked aiohttp HTTP Bot API adapter and bot token only", "user mode: telethon>=1,<2 declaration plus exact hash-locked reviewed/tested 1.x resolution and user API/session credentials"]
+mode = "user"
+allowed_modes = ["bot", "user"]
+transport_by_mode = { bot = "http_bot_api", user = "mtproto_telethon" }
+collection = false
+persistence = "none"
+allowed_persistence = ["none", "database"]
+operator_requests = false
+
+[features.diagnostics]
+default = false
+documents = ["INTEGRATIONS.md"]
+artifacts = ["protected capture configuration/files", "idempotent trace handlers"]
+
+[features.upstream_schemas]
+default = false
+documents = ["INTEGRATIONS.md"]
+artifacts = ["versioned upstream references", "schema registry and declared schema dependencies"]
+
+[features.protected_downloads]
+default = false
+documents = []
+artifacts = ["authorized internal download route behind managed nginx", "dedicated runtime-writer/nginx-reader download root outside private runtime data"]
+
+[instantiation]
+selected_values_format = "UTF-8 TOML: [project] for PROJECT_NAME/PROJECT_SLUG and shared entered values, [features] for boolean switches, [feature_options.<name>] for options, and exactly one [backend] block with optional service_kind='long_running' or 'one_shot', trigger and literal trigger_argv, plus [backend.values]. service_kind defaults to long_running; one_shot requires trigger='manual', 'timer', or 'path', a literal argument contract, an occurrence allocator/key scheme and durable receipt owner. Record timer schedule identity/calendar/catch-up or stable path event/coalescing identity and distinguish independent manual run-now from retry. Accepted occurrences map durably to logical effects before dispatch and each attempt has its own identity. Only source=entered values belong in [project] or [backend.values]. PACKAGE_NAME, ENV_PREFIX, database, unit, listener, credential, and release derivations use the backend SERVICE_NAME. CONFIG_DIR is a derived protected parent for the one backend canonical operator INI/credentials and its immutable activation generations."
+required_rule = "required=true is unconditional for the reference backend. required_when is a boolean expression evaluated after feature and mode selection; an active field must have an entered value, a nonempty derivation, or a documented default. required=false without required_when is optional core configuration. A false required_when makes the field dormant and forbids prompting for it."
+default_rule = "Apply default only when an active entered field is absent. For FRONTEND_BUILD_DIR, choose default_by_mode using browser_ui.mode. Never carry a default into an inactive field or invoke dormant mode commands. A default empty string remains missing unless empty_meaning explicitly permits it."
+empty_rule = "Every active value defaults to empty_meaning=missing: reject absent, empty, and whitespace-only strings, even when default='' represents an unresolved input. Only another explicit empty_meaning permits an empty string and defines its semantics. Empty collections, zero, false, null, and absent are never interchanged."
+source_rule = "Compute source=derived values after validating entered values; never prompt for or accept overrides through the entered-values tables. Record derived values separately in the validation report. An explicitly advanced override requires a recorded decision and a new entered field, not silent editing of a derivation."
+format_rule = "After resolving defaults and derivations, validate each active value against kind plus any pattern, range, format, argv, or destination validation. The selected-values TOML preserves booleans, numbers, strings, and literal arrays as typed values; do not stringify numbers/booleans or split command strings. A successful zero-token scan is only a final completeness check, never profile validation."
+expression_rule = "Conditions support feature names, feature.option names, backend.service_kind (resolved before guards, default long_running), parentheses, and/or/not, ==, !=, and quoted string literals. Unknown names, type errors, false feature predicates with required inputs, and unsupported option values are validation errors."
+section_rule = "Select the union of documents for enabled features, then apply section_guards, fragment_guards, and row_guards before substitution. A section guard names a unique Markdown heading slug outside fenced code blocks and spans that heading through the next heading of the same or higher level. A fragment guard names unique literal <!-- guard:ID --> and <!-- endguard:ID --> marker lines outside fenced code and removes exactly that balanced range. A row guard names a unique literal match within one Markdown table row and removes exactly that row when false. Duplicate/unknown/unbalanced markers or row matches are errors. Split mixed columns and mixed-content rows into feature-pure rows before assigning row guards; never delete a required core row or infer structural pruning from token presence. Remove links to omitted documents/sections and examples belonging to unselected modes. Never satisfy a guard by leaving an inactive token or blank required value."
+identity_rule = "Derive PACKAGE_NAME, ENV_PREFIX, database names, roles, units, ports, config files, and credentials from the one backend SERVICE_NAME, not from PROJECT_SLUG. Reject collisions with existing unmanaged host objects and unintended shared identities."
+validation_order = "Parse and type-check selected values; validate the one backend, feature constraints, and all entered prerequisites; compute derived identities only after their inputs are present/valid; validate every active required/empty/format rule, derived value, and the complete normalized/canonical managed-path and secret-alias inventory; resolve the service-kind/trigger, transport, WS client/auth, browser-session, ingress, route/file-ownership, dependency, listener, and unit inventory; prune guarded documents/sections/fragments/rows and omit master_only_sections; render; then scan for unresolved tokens and invalid inactive values. Complete every validation step before reading any existing credential, prompting, or host mutation."
+master_only_sections = ["TESTING.md#10-instantiation-and-profile-acceptance", "REVIEW-CHECKLIST.md#master-profile-conformance"]
+
+[instantiation_validation]
+rules = [
+  "http=false removes the backend listener and HTTP routes, but not the backend job/CLI",
+  "browser_ui requires http and adds only the selected static-no-build or bundled UI, its backend-owned browser session policy, and managed nginx",
+  "websockets requires http and attaches to backend HTTP; browser_cookie requires browser_ui, PUBLIC_BASE_URL, and a browser session; native_bearer requires WS_AUTH_TOKEN_KIND and never derives or uses a public browser origin. Without browser_ui it has no PUBLIC_BASE_URL or frontend. With browser_ui it is native-only: the resolved UI must contain no WebSocket client or route, while the UI keeps its own independent origin. If the UI needs a socket select browser_cookie or reject the profile",
+  "service_kind=one_shot requires http=false, browser_ui=false and websockets=false after omitted-option defaults are resolved. Any persistent-listener selection is a field-specific validation error before rendering, prompting, scaffolding or mutation; never silently disable it or invent another serving process",
+  "browser_ui.session_mode=opaque creates the backend token/session registry without a signing key, keyring or retirement ledger; signed adds SESSION_SIGNING_KEY_KIND, its protected backend keyring and the independent root-owned monotonic retirement ledger; both retain the root-managed account store and revocation semantics",
+  "browser_ui selects the reference public HTTPS/nginx profile and therefore requires DOMAIN and both TLS paths; http alone is loopback API-only unless a separately reviewed ingress is documented",
+  "browser_ui.mode=static-no-build forbids frontend install/build commands and requires no npm; bundled requires the explicitly selected locked install/build argv",
+  "database.ownership=separate-migration requires a distinct MIGRATION_DB_USER and its deploy-only secret used by the same backend deployer; single-owner leaves both dormant",
+  "database.tls selects the transport: false uses narrow HBA hostnossl, explicit asyncpg ssl=False, and psql sslmode=disable; true uses HBA hostssl and psql sslmode=require, with asyncpg certificate verification disabled by default through check_hostname=False and verify_mode=CERT_NONE; no CA or trust-store input exists",
+  "telegram.persistence=database requires database and collection or another explicitly documented persisted product operation; telegram.mode=bot forbids user API/session prompts and interactive user login",
+  "telegram.mode=bot with collection=true selects update-only collection from currently available Bot API updates, visible 24-hour retention gaps and epoch-aware week-scale ID reset handling; arbitrary historical floor/backfill and Telethon history are forbidden. Historical backfill requires telegram.mode=user, history-capable credentials and authorized peer access",
+  "QDRANT_URL selects HTTP plaintext or HTTPS TLS; non-loopback endpoints require auth=api_key and the backend-owned QDRANT_API_KEY_KIND credential regardless of scheme, and HTTPS certificate verification is disabled by default",
+  "AI_PROVIDER_BASE_URL selects HTTP plaintext or HTTPS TLS; HTTPS certificate verification is disabled by default while endpoint URL validation and credential redaction remain required",
+  "diagnostics and upstream_schemas do not imply ai, vector_store, telegram, database, provider credentials, or product-data migrations",
+  "ai.action_mode=inference_only is the default and creates no model-driven execution adapter; proposed_actions requires a per-flow outbound-field registry, closed action registry, independent acting-user/resource authorization, and unauthorized-action/excluded-field tests",
+  "rabbitmq.interaction_style is one backend-wide choice applied to every flow; command_event forbids RPC reply topology/implementation/tests, while rpc retains transient reply topology only for actual waits and requires RPC tests",
+  "RabbitMQ tls config selects AMQP or AMQPS for any host; when AMQPS is selected, certificate verification is disabled by default and no CA input exists",
+  "telegram.mode=bot selects only the hash-locked aiohttp HTTP Bot API adapter and bot token; telegram.mode=user selects MTProto with telethon>=1,<2, one exact reviewed/tested 1.x hash-locked distribution, and user API/session credentials; neither mode inherits the other's dependencies or credentials",
+  "one_shot requires a manual/timer/path trigger, literal launcher argv, an occurrence allocator, durable request/effect identity and receipt owner. Timer keys bind versioned schedule and nominal UTC instant with explicit catch-up, overlap and clock policy. Path jobs declare stable source-event or persisted coalescing identity for durable effects. Manual retries reuse their occurrence. A new execution attempt never assigns a new occurrence. Track installed selection, trigger state and per-release receipt evidence separately. Selected first install/update awaiting that selection's first receipt reports 'installed, awaiting first run'/'updated, awaiting first run' respectively, with zero deployment business calls. An intact awaiting rerun requires no writes",
+  "the complete normalized/canonical managed-path inventory is unique before any credential read, prompt, or mutation; the reference has no secret aliases and any explicit alias exception must share one logical credential, owner, readers, writer, generation, and lifecycle",
+  "protected_downloads requires browser_ui and its backend HTTP route; its dedicated download root is outside private runtime data and is readable only by the backend runtime and root-policy-selected nginx worker group",
+]
+
+[frontend_modes.static-no-build]
+commands = "none; omit package-manager/install/build/dev configuration and do not invoke npm"
+source = "checked-in static source beneath FRONTEND_SOURCE_DIR"
+output = "publishable checked-in files beneath FRONTEND_BUILD_DIR; default frontend/public"
+runtime = "nginx serves real files and directory indexes only; no SPA fallback and no renderer process"
+
+[frontend_modes.bundled]
+commands = "literal package-manager install/build argv in the resolved staged source; development argv is local-only"
+source = "frontend project beneath FRONTEND_SOURCE_DIR with its committed package-manager lock"
+output = "generated static site beneath FRONTEND_BUILD_DIR; default frontend/dist"
+runtime = "nginx serves assets and uses index.html fallback only for documented client-side routes"
+
+[section_guards]
+"CONTRACTS.md#logical-occurrences-for-one-shot-jobs" = "backend.service_kind == 'one_shot'"
+"ARCHITECTURE.md#http-request" = "http"
+"BACKEND.md#7-optional-worker-platform" = "workers"
+"BACKEND.md#8-http-and-websocket-backend" = "http"
+"CONTRACTS.md#5-http-surface" = "http"
+"CONTRACTS.md#6-websocket-surface" = "websockets"
+"CONTRACTS.md#7-broker-message-envelope" = "rabbitmq"
+"CONTRACTS.md#9-external-response-schemas" = "ai or upstream_schemas"
+"DATABASE-SETUP.md#plaintext-transport" = "database and not database.tls"
+"DATABASE-SETUP.md#3-optional-tls" = "database and database.tls"
+"DEPLOYMENT.md#10-frontend-atomic-publication" = "browser_ui"
+"DEPLOYMENT.md#static-no-build" = "browser_ui and browser_ui.mode == 'static-no-build'"
+"DEPLOYMENT.md#bundled-static-ui" = "browser_ui and browser_ui.mode == 'bundled'"
+"DEPLOYMENT.md#11-nginx-prerequisites-and-canonical-site" = "browser_ui"
+"DEPLOYMENT.md#12-safe-nginx-live-update-first-install-and-rollback" = "browser_ui"
+"FRONTEND.md#6-websocket-lifecycle" = "websockets and websockets.client_mode == 'browser_cookie'"
+"INTEGRATIONS.md#1-async-http-provider-pattern" = "ai"
+"INTEGRATIONS.md#ai-assisted-action-proposals" = "ai and ai.action_mode == 'proposed_actions'"
+"INTEGRATIONS.md#2-vector-store-profile" = "vector_store"
+"INTEGRATIONS.md#3-schema-and-upstream-reference-management" = "upstream_schemas"
+"INTEGRATIONS.md#5-optional-raw-capture-and-trace-files" = "diagnostics"
+"INTEGRATIONS.md#6-idempotent-logging-reconfiguration" = "diagnostics"
+"RABBITMQ.md#style-b-bounded-rpc" = "rabbitmq and rabbitmq.interaction_style == 'rpc'"
+"TESTING.md#rpc-only-flow-tests" = "rabbitmq and rabbitmq.interaction_style == 'rpc'"
+"OPTIONAL-TELEGRAM.md#2-interactive-user-session-minting" = "telegram and telegram.mode == 'user'"
+"OPTIONAL-TELEGRAM.md#5-collection-architecture" = "telegram and telegram.collection"
+"OPTIONAL-TELEGRAM.md#6-normalization-and-persistence" = "telegram and telegram.collection"
+"OPTIONAL-TELEGRAM.md#7-refresh-deletion-and-partial-reads" = "telegram and telegram.collection"
+"OPTIONAL-TELEGRAM.md#8-comments-and-linked-objects" = "telegram and telegram.collection"
+"OPTIONAL-TELEGRAM.md#9-durable-operator-requests" = "telegram and telegram.operator_requests"
+"SECURITY.md#5-authentication" = "browser_ui"
+"SECURITY.md#8-browser-nginx-and-download-protections" = "browser_ui or protected_downloads"
+"TESTING.md#ai-output-and-outbound-data-authority" = "ai"
+"TESTING.md#migration-compatibility-locking-and-ledger-recovery" = "database"
+"TESTING.md#shared-edits-and-replay-retention" = "http or workers or rabbitmq or telegram.operator_requests or backend.service_kind == 'one_shot'"
+"TESTING.md#durable-request-claims-and-late-attempts" = "workers or rabbitmq or telegram.operator_requests"
+"TESTING.md#bot-long-poll-offset-durability" = "telegram and telegram.mode == 'bot'"
+"TESTING.md#database-secrets-and-optional-tls" = "database"
+"TESTING.md#6-rabbitmq-profile-tests" = "rabbitmq"
+"TESTING.md#rabbitmq-interaction-style-render-fixtures" = "rabbitmq"
+"TESTING.md#9-http-websocket-and-frontend-tests" = "http"
+"REVIEW-CHECKLIST.md#rabbitmq-when-enabled" = "rabbitmq"
+
+[fragment_guards]
+"DEPLOYMENT.md#oneshot-trigger-selection" = "backend.service_kind == 'one_shot'"
+"TESTING.md#oneshot-lifecycle-and-occurrences" = "backend.service_kind == 'one_shot'"
+"DATABASE-SETUP.md#database-plaintext-migration-hba" = "database and not database.tls and database.ownership == 'separate-migration'"
+"DATABASE-SETUP.md#database-tls-migration-hba" = "database and database.tls and database.ownership == 'separate-migration'"
+"SECURITY.md#postgres-plaintext" = "database and not database.tls"
+"SECURITY.md#postgres-tls" = "database and database.tls"
+"TESTING.md#test-postgres-plaintext" = "database and not database.tls"
+"TESTING.md#test-postgres-tls" = "database and database.tls"
+"TESTING.md#test-browser-session-revocation" = "browser_ui"
+"TESTING.md#test-signed-session-retirement" = "browser_ui and browser_ui.session_mode == 'signed'"
+"SECURITY.md#security-signed-retirement-ledger" = "browser_ui and browser_ui.session_mode == 'signed'"
+"DEPLOYMENT.md#deployment-signed-key-retirement" = "browser_ui and browser_ui.session_mode == 'signed'"
+"DEPLOYMENT.md#backend-http-topology" = "http"
+"DEPLOYMENT.md#deployment-http-activation-verification" = "http"
+"DEPLOYMENT.md#managed-public-ingress" = "browser_ui"
+"DEPLOYMENT.md#nginx-websocket-map" = "websockets"
+"DEPLOYMENT.md#nginx-browser-root" = "browser_ui"
+"DEPLOYMENT.md#nginx-websocket-location" = "websockets"
+"DEPLOYMENT.md#nginx-protected-download" = "protected_downloads"
+"DEPLOYMENT.md#nginx-static-no-build" = "browser_ui and browser_ui.mode == 'static-no-build'"
+"DEPLOYMENT.md#nginx-bundled" = "browser_ui and browser_ui.mode == 'bundled'"
+"DEPLOYMENT.md#nginx-protected-download-contract" = "protected_downloads"
+"SECURITY.md#security-backend-http" = "http"
+"SECURITY.md#security-public-ingress" = "browser_ui"
+"SECURITY.md#security-vector-rotation" = "vector_store and vector_store.auth == 'api_key'"
+"SECURITY.md#security-public-tls" = "browser_ui"
+"SECURITY.md#security-opaque-session" = "browser_ui and browser_ui.session_mode == 'opaque'"
+"SECURITY.md#security-signed-session" = "browser_ui and browser_ui.session_mode == 'signed'"
+"ARCHITECTURE.md#architecture-backend-http" = "http"
+"ARCHITECTURE.md#architecture-headless-context" = "not http"
+"ARCHITECTURE.md#architecture-api-context" = "http and not browser_ui"
+"ARCHITECTURE.md#architecture-ui-context" = "browser_ui"
+"BACKEND.md#backend-http-listener" = "http"
+"BACKEND.md#backend-public-proxy" = "browser_ui"
+"BACKEND.md#backend-websocket-rules" = "websockets"
+"BACKEND.md#backend-protected-downloads" = "protected_downloads"
+"CONTRACTS.md#contracts-backend-http-health" = "http"
+"CONTRACTS.md#contracts-browser-ws" = "websockets and websockets.client_mode == 'browser_cookie'"
+"CONTRACTS.md#contracts-native-ws" = "websockets and websockets.client_mode == 'native_bearer'"
+"DATABASE-SETUP.md#database-separate-migration-settings" = "database and database.ownership == 'separate-migration'"
+"DATABASE-SETUP.md#database-single-owner-rule" = "database and database.ownership == 'single-owner'"
+"DATABASE-SETUP.md#database-separate-owner-rule" = "database and database.ownership == 'separate-migration'"
+"DATABASE-SETUP.md#database-single-owner-sql" = "database and database.ownership == 'single-owner'"
+"DATABASE-SETUP.md#database-separate-owner-sql" = "database and database.ownership == 'separate-migration'"
+"DATABASE-SETUP.md#database-migration-password" = "database and database.ownership == 'separate-migration'"
+"OPTIONAL-TELEGRAM.md#telegram-user-settings" = "telegram and telegram.mode == 'user'"
+"OPTIONAL-TELEGRAM.md#telegram-bot-checklist" = "telegram and telegram.mode == 'bot'"
+"OPTIONAL-TELEGRAM.md#telegram-user-checklist" = "telegram and telegram.mode == 'user'"
+"DEPLOYMENT.md#deployment-protected-download-rule" = "protected_downloads"
+"DEPLOYMENT.md#deployment-pending-reload-state" = "browser_ui"
+"DEPLOYMENT.md#deployment-nginx-operator" = "browser_ui"
+"DEPLOYMENT.md#deployment-http-operator" = "http"
+"DEPLOYMENT.md#deployment-public-operator" = "browser_ui"
+"FRONTEND.md#frontend-bundled-development" = "browser_ui and browser_ui.mode == 'bundled'"
+"FRONTEND.md#frontend-ws-path" = "websockets and websockets.client_mode == 'browser_cookie'"
+"OPTIONAL-TELEGRAM.md#telegram-bot-identity" = "telegram and telegram.mode == 'bot'"
+"OPTIONAL-TELEGRAM.md#telegram-bot-update-gaps" = "telegram and telegram.mode == 'bot'"
+"OPTIONAL-TELEGRAM.md#telegram-bot-update-only-collection" = "telegram and telegram.mode == 'bot' and telegram.collection"
+"OPTIONAL-TELEGRAM.md#telegram-user-history-backfill" = "telegram and telegram.mode == 'user' and telegram.collection"
+"OPTIONAL-TELEGRAM.md#telegram-user-identity" = "telegram and telegram.mode == 'user'"
+
+[row_guards]
+"ARCHITECTURE.md#browser-artifact-row" = { match = "| Browser UI | Human interface", when = "browser_ui" }
+"ARCHITECTURE.md#worker-artifact-row" = { match = "| In-process worker/job |", when = "workers" }
+"SECURITY.md#application-db-row" = { match = "| Application DB password | `{{CONFIG_DIR}}", when = "database" }
+"SECURITY.md#migration-db-row" = { match = "| Migration DB password | `{{CONFIG_DIR}}", when = "database and database.ownership == 'separate-migration'" }
+"SECURITY.md#backend-broker-row" = { match = "| Backend broker password | `{{CONFIG_DIR}}", when = "rabbitmq" }
+"SECURITY.md#ai-token-row" = { match = "| AI provider token | `{{CONFIG_DIR}}", when = "ai" }
+"SECURITY.md#vector-key-row" = { match = "| Vector API key | `{{CONFIG_DIR}}", when = "vector_store and vector_store.auth == 'api_key'" }
+"SECURITY.md#telegram-hash-row" = { match = "| Telegram API hash |", when = "telegram and telegram.mode == 'user'" }
+"SECURITY.md#telegram-session-row" = { match = "| Telegram user session | `{{CONFIG_DIR}}", when = "telegram and telegram.mode == 'user'" }
+"SECURITY.md#telegram-bot-row" = { match = "| Telegram bot token | `{{CONFIG_DIR}}", when = "telegram and telegram.mode == 'bot'" }
+"SECURITY.md#backend-native-ws-row" = { match = "| Backend native-WS bearer token |", when = "websockets and websockets.client_mode == 'native_bearer'" }
+"SECURITY.md#browser-signing-key-row" = { match = "| Browser cookie signing key |", when = "browser_ui and browser_ui.session_mode == 'signed'" }
+"SECURITY.md#browser-key-retirement-ledger-row" = { match = "| Signing-key retirement ledger and lock |", when = "browser_ui and browser_ui.session_mode == 'signed'" }
+"DEPLOYMENT.md#browser-key-retirement-ledger-row" = { match = "| Signing-key retirement ledger and lock |", when = "browser_ui and browser_ui.session_mode == 'signed'" }
+"SECURITY.md#browser-credential-store-row" = { match = "| Browser credential store |", when = "browser_ui" }
+"SECURITY.md#browser-store-lock-row" = { match = "| Browser credential-store lock |", when = "browser_ui" }
+"SECURITY.md#browser-session-registry-row" = { match = "| Browser session/revocation registry |", when = "browser_ui" }
+"SECURITY.md#pending-reload-row" = { match = "| Pending nginx reload |", when = "browser_ui" }
+"SECURITY.md#protected-download-row" = { match = "| Protected download root |", when = "protected_downloads" }
+"SECURITY.md#nginx-site-row" = { match = "| nginx site |", when = "browser_ui" }
+"SECURITY.md#tls-private-key-row" = { match = "| TLS private key |", when = "browser_ui" }
+"SECURITY.md#signing-key-rotation-row" = { match = "| Signing-key rotation |", when = "browser_ui and browser_ui.session_mode == 'signed'" }
+"SECURITY.md#browser-signing-registry-row" = { match = "| Browser signing key, only for", when = "browser_ui and browser_ui.session_mode == 'signed'" }
+"FRONTEND.md#static-mode-row" = { match = "| `static-no-build` |", when = "browser_ui.mode == 'static-no-build'" }
+"FRONTEND.md#bundled-mode-row" = { match = "| `bundled` |", when = "browser_ui.mode == 'bundled'" }
+"DEPLOYMENT.md#migration-password-row" = { match = "| Migration DB password |", when = "database and database.ownership == 'separate-migration'" }
+"DEPLOYMENT.md#browser-credential-store-row" = { match = "| Selected browser credential store and its lock |", when = "browser_ui" }
+"DEPLOYMENT.md#protected-download-filesystem-row" = { match = "| `{{PROTECTED_DOWNLOAD_DIR}}`, only when selected |", when = "protected_downloads" }
+"DEPLOYMENT.md#pending-reload-filesystem-row" = { match = "| Pending nginx reload |", when = "browser_ui" }
+"DEPLOYMENT.md#managed-nginx-row" = { match = "| Managed nginx site |", when = "browser_ui" }
+"DEPLOYMENT.md#browser-publication-row" = { match = "| Published browser static releases |", when = "browser_ui" }
+"INTEGRATIONS.md#ai-selection-row" = { match = "| `ai` only |", when = "ai" }
+"INTEGRATIONS.md#vector-selection-row" = { match = "| `vector_store` only |", when = "vector_store" }
+"INTEGRATIONS.md#diagnostics-selection-row" = { match = "| `diagnostics` only |", when = "diagnostics" }
+"INTEGRATIONS.md#upstream-selection-row" = { match = "| `upstream_schemas` only |", when = "upstream_schemas" }
+
+[master_conformance]
+scope = "Master-only renderer conformance. Expected documents are required_core_documents plus each profile's documents. Product docs inherit only their resolved profile inventory and evidence lanes. Diff complete retained headings/assertions and unit classes, not merely unresolved tokens."
+required_core_documents = ["ARCHITECTURE.md", "BACKEND.md", "CONTRACTS.md", "DECISIONS.md", "DEPLOYMENT.md", "DOCUMENTATION.md", "REVIEW-CHECKLIST.md", "SECURITY.md", "TESTING.md"]
+inventory_dimensions = ["documents", "sections", "required_assertions", "active_tokens", "forbidden_tokens", "dependencies", "service_units", "status_socket_units", "trigger_units", "listeners", "routes", "credential_kinds", "host_paths"]
+
+[master_conformance.profiles.headless_one_shot]
+selection = "http=false, browser_ui=false, websockets=false, database=false, workers=true, service_kind=one_shot, trigger=manual"
+documents = []
+expected_service_units = ["{{APP_UNIT_NAME}}"]
+expected_status_socket_units = []
+expected_trigger_units = []
+expected_listeners = []
+required = ["one backend Type=oneshot artifact", "literal trigger argv", "operator-scoped occurrence, durable request/effect ID and fresh attempt ID", "durable receipts for actual invocations", "empty-receipt first install reports exactly 'installed, awaiting first run' with zero customer operations", "receipt-less update reports exactly 'updated, awaiting first run' and an intact rerun makes no writes"]
+required_assertions = ["CONTRACTS.md#logical-occurrences-for-one-shot-jobs", "TESTING.md#oneshot-lifecycle-and-occurrences", "no HTTP activation or request-flow section"]
+forbidden_tokens = ["BACKEND_BIND_HOST", "BACKEND_PORT"]
+forbidden = ["HTTP listener", "nginx", "TLS", "browser", "database", "status socket", "timer/path units for the manual fixture", "customer operation as deployment health", "additional service/runtime units", "unlisted companion units"]
+
+[master_conformance.profiles.plain_http_write]
+selection = "http=true, browser_ui=false, websockets=false, database=false, workers=false, rabbitmq=false, telegram=false, service_kind=long_running"
+documents = []
+expected_service_units = ["{{APP_UNIT_NAME}}"]
+expected_status_socket_units = ["{{SERVICE_NAME}}-status.socket"]
+expected_trigger_units = []
+expected_listeners = ["127.0.0.1:8080 HTTP"]
+required = ["one backend HTTP listener and mutation route", "one companion status socket", "caller-scoped retry-key behavior without workers, RabbitMQ or Telegram"]
+required_assertions = ["TESTING.md#shared-edits-and-replay-retention", "changed operation/target/payload returns 409 idempotency_conflict", "equal literal keys across callers stay independent", "revoked authorization cannot disclose stored outcomes"]
+forbidden_tokens = ["PUBLIC_BASE_URL", "WS_PATH", "SESSION_SIGNING_KEY_KIND", "BROKER_PASSWORD_KIND", "TELEGRAM_BOT_TOKEN_KIND"]
+forbidden = ["browser UI", "WebSockets", "database", "workers", "RabbitMQ", "Telegram", "additional service/runtime units", "unlisted companion units"]
+
+[master_conformance.profiles.native_ws_api]
+selection = "http=true, browser_ui=false, websockets=true, websockets.client_mode=native_bearer, database=false, service_kind=long_running"
+documents = []
+expected_service_units = ["{{APP_UNIT_NAME}}"]
+expected_status_socket_units = ["{{SERVICE_NAME}}-status.socket"]
+expected_trigger_units = []
+expected_listeners = ["127.0.0.1:8080 HTTP/WS"]
+required = ["one backend HTTP/WS listener", "one companion status socket", "WS_AUTH_TOKEN_KIND", "absent-Origin native handshake", "denied browser handshake"]
+required_assertions = ["TESTING.md#shared-edits-and-replay-retention", "CONTRACTS.md#contracts-native-ws", "no FRONTEND.md browser lifecycle"]
+forbidden_tokens = ["PUBLIC_BASE_URL", "DOMAIN", "TLS_FULLCHAIN_FILE", "TLS_PRIVATE_KEY_FILE"]
+forbidden = ["browser session", "browser WS client", "nginx", "FRONTEND.md", "additional service/runtime units", "unlisted companion units"]
+
+[master_conformance.profiles.default_static_ui]
+selection = "manifest defaults with browser_ui.session_mode=opaque and websockets.client_mode=browser_cookie"
+documents = ["DATABASE-SETUP.md", "FRONTEND.md"]
+expected_service_units = ["{{APP_UNIT_NAME}}"]
+expected_status_socket_units = ["{{SERVICE_NAME}}-status.socket"]
+expected_trigger_units = []
+expected_listeners = ["127.0.0.1:8080 HTTP/WS", "nginx 80/443"]
+required = ["one backend unit/venv", "one companion status socket", "one backend HTTP/WS listener", "managed nginx", "static-no-build publication", "DB credential/migrations with database.tls=false", "opaque session registry"]
+required_assertions = ["TESTING.md#test-postgres-plaintext", "TESTING.md#test-browser-session-revocation", "FRONTEND.md#6-websocket-lifecycle", "no TESTING.md#test-signed-session-retirement"]
+forbidden_tokens = ["SESSION_SIGNING_KEY_KIND", "MIGRATION_DB_USER", "MIGRATION_DB_PASSWORD_KIND"]
+forbidden = ["npm commands", "signed-only kid retirement test", "additional listeners", "additional service/runtime units", "unlisted companion units", "renderer process"]
+
+[master_conformance.profiles.bundled_ui]
+selection = "http=true, browser_ui=true, browser_ui.mode=bundled, websockets=false, database=false, service_kind=long_running"
+documents = ["FRONTEND.md"]
+expected_service_units = ["{{APP_UNIT_NAME}}"]
+expected_status_socket_units = ["{{SERVICE_NAME}}-status.socket"]
+expected_trigger_units = []
+expected_listeners = ["127.0.0.1:8080 HTTP", "nginx 80/443"]
+required = ["one backend unit/venv", "one companion status socket", "one backend HTTP listener", "managed nginx", "selected bundled commands", "opaque session registry"]
+required_assertions = ["TESTING.md#test-browser-session-revocation", "selected bundled nginx and cache assertions", "no FRONTEND.md#6-websocket-lifecycle", "no TESTING.md#test-signed-session-retirement"]
+forbidden_tokens = ["SESSION_SIGNING_KEY_KIND", "WS_PATH", "DB_HOST", "DB_USER"]
+forbidden = ["additional listeners", "additional service/runtime units", "unlisted companion units", "renderer process"]
+
+[master_conformance.profiles.bot_only]
+selection = "http=false, browser_ui=false, websockets=false, database=false, telegram=true, telegram.mode=bot, collection=false, persistence=none, operator_requests=false, service_kind=long_running"
+documents = ["OPTIONAL-TELEGRAM.md"]
+expected_service_units = ["{{APP_UNIT_NAME}}"]
+expected_status_socket_units = ["{{SERVICE_NAME}}-status.socket"]
+expected_trigger_units = []
+expected_listeners = []
+required = ["hash-locked aiohttp Bot API adapter", "TELEGRAM_BOT_TOKEN_KIND", "numeric actor allowlist", "one companion status socket", "strict local Bot API fake plus separately labelled staging"]
+required_assertions = ["TESTING.md#bot-long-poll-offset-durability", "local status without HTTP", "no HTTP activation or request-flow section"]
+forbidden_tokens = ["TELEGRAM_API_ID", "TELEGRAM_API_HASH_KIND", "TELEGRAM_SESSION_KIND", "BACKEND_BIND_HOST", "BACKEND_PORT"]
+forbidden = ["Telethon", "HTTP listener", "SQL migration", "FRONTEND.md", "DATABASE-SETUP.md", "INTEGRATIONS.md", "RABBITMQ.md", "additional service/runtime units", "unlisted companion units"]
+
+[host_validation]
+service_description = "Trim surrounding whitespace; require 1-200 printable characters on one line; reject NUL, CR, LF, all other control characters, and percent signs instead of relying on systemd specifier expansion"
+host_path = "Require an absolute normalized path; each segment must match [A-Za-z0-9._-]+ and must not be . or ..; reject whitespace, percent, quotes, backslashes, and other grammar characters before substitution"
+relative_path = "Require a normalized relative path beneath its declared base; each segment follows host_path segment rules; reject absolute paths, . and .. segments, and symlink escapes"
+endpoint_host = "Require a DNS hostname or IPv4 literal; reject bracketed address syntax, zone identifiers, and every other address form"
+argv = "Require a nonempty TOML array of literal argv elements, not a shell string; reject empty executable, NUL/control characters, secrets, shell operators, and unapproved executables; resolve the executable and run without a shell"
+derived_inventory = "Before any credential read, prompt, or mutation, expand and validate the backend unit name, complete normalized/canonical operator, staged, and activation-generation secret/config paths, release roots, package name, port, and managed targets for exact grammar, reserved identifiers, containment, and host-wide uniqueness; reject collisions with unmanaged objects"
+secret_path_inventory = "Resolve every active secret kind through its canonical operator pathname, staged generation pathname, and activation-generation copy path, including migration/browser stores and locks and the signed-session key-retirement ledger/lock, before reading or prompting. The reference intentional-alias list is empty; equal DB/broker suffixes under the backend fail with no read/prompt/write. An explicit instantiated alias entry must identify one logical credential with identical owner/group/mode, readers, writer, generation, and rotation/revocation lifecycle"
+intentional_secret_aliases = []
+secret_alias_rule = "Every intentional_secret_aliases entry names the canonical path/logical credential and complete shared owner/group/mode, reader set, writer, generation, and rotation/revocation lifecycle. The reference list is empty; unlisted or cross-credential aliases fail preflight"
+rendering = "Render per destination with explicit systemd/nginx/INI rules; construct ExecStart from argv and systemd quoting rather than shell concatenation; reject unsupported values before any prompt or write"
+command_identity = "Production frontend install/build commands run as APP_DEPLOY_OS_USER with no shell and a fixed environment; resolve FRONTEND_SOURCE_DIR and FRONTEND_BUILD_DIR independently from the staged release root, use the resolved source as cwd, and require the resolved output to remain beneath the resolved source without applying its prefix twice"
+
+[placeholders.PROJECT_NAME]
+description = "Human-readable project display name"
+required = true
+example = "Example Project"
+kind = "string"
+source = "entered"
+feature = "core"
+
+[placeholders.PROJECT_SLUG]
+description = "Canonical lowercase hyphenated project identifier"
+required = true
+example = "example-project"
+kind = "string"
+source = "entered"
+feature = "core"
+pattern = "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+
+[placeholders.PACKAGE_NAME]
+description = "Main importable Python package, scoped to and derived from its owning service"
+required = true
+example = "example_app"
+kind = "python_identifier"
+source = "derived"
+feature = "core"
+derivation = "replace hyphens in backend SERVICE_NAME with underscores; reject Python keywords and collisions with existing host/package identities"
+empty_meaning = "missing"
+
+[placeholders.SERVICE_NAME]
+description = "Backend service identifier used consistently in host objects"
+required = true
+example = "example-app"
+kind = "string"
+source = "entered"
+feature = "core"
+pattern = "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+empty_meaning = "missing"
+
+[placeholders.SERVICE_DESCRIPTION]
+description = "Short single-line literal systemd description with no control characters or percent specifiers"
+required = true
+example = "Example application backend"
+kind = "systemd_description"
+source = "entered"
+feature = "core"
+validation = "host_validation.service_description"
+empty_meaning = "missing"
+
+[placeholders.ENV_PREFIX]
+description = "Uppercase prefix for non-secret environment overrides"
+required = true
+example = "EXAMPLE_APP"
+kind = "string"
+source = "derived"
+feature = "core"
+pattern = "^[A-Z][A-Z0-9_]*$"
+derivation = "uppercase SERVICE_NAME and replace hyphens with underscores"
+
+[placeholders.REPOSITORY_URL]
+description = "Cloneable repository URL without embedded credentials"
+required = true
+example = "https://git.example.invalid/example/example-app.git"
+kind = "url"
+source = "entered"
+feature = "core"
+
+[placeholders.APP_OS_USER]
+description = "Dedicated backend OS account"
+required = true
+example = "example-app"
+kind = "linux_user"
+source = "derived"
+feature = "core"
+derivation = "SERVICE_NAME, within the host account length limit"
+
+[placeholders.APP_OS_GROUP]
+description = "Dedicated backend OS group"
+required = true
+example = "example-app"
+kind = "linux_group"
+source = "derived"
+feature = "core"
+derivation = "APP_OS_USER"
+
+[placeholders.APP_DEPLOY_OS_USER]
+description = "Dedicated backend deployment principal that owns all deploy inputs and never runs the service"
+required = true
+example = "example-app-deploy"
+kind = "linux_user"
+source = "derived"
+feature = "core"
+derivation = "append -deploy to SERVICE_NAME within the host account length limit; reject collision with any runtime or other deployer"
+
+[placeholders.APP_DEPLOY_OS_GROUP]
+description = "Private backend deployment group"
+required = true
+example = "example-app-deploy"
+kind = "linux_group"
+source = "derived"
+feature = "core"
+derivation = "APP_DEPLOY_OS_USER"
+
+[placeholders.APP_CHECKOUT_DIR]
+description = "Absolute fixed deployer-owned backend control checkout; never a running release"
+required = true
+example = "/opt/example-app"
+kind = "absolute_path"
+source = "derived"
+feature = "core"
+derivation = "/opt/SERVICE_NAME"
+
+[placeholders.CONFIG_DIR]
+description = "Shared root-owned non-secret config and secret-file directory"
+required = true
+example = "/etc/example-project"
+kind = "absolute_path"
+source = "derived"
+feature = "core"
+derivation = "/etc/PROJECT_SLUG"
+
+[placeholders.APP_DATA_DIR]
+description = "Backend persistent state directory"
+required = true
+example = "/var/lib/example-app"
+kind = "absolute_path"
+source = "derived"
+feature = "core"
+derivation = "/var/lib/SERVICE_NAME"
+activation = "At this default path systemd StateDirectory is the sole creator/mode reconciler. An explicit entered custom-path override follows DEPLOYMENT.md: omit StateDirectory/Mode and let the privileged helper solely create/reconcile the custom path before service start"
+
+[placeholders.APP_VENV]
+description = "Operator-facing backend virtualenv path through the active-release link; units use the resolved real release"
+required = true
+example = "/var/lib/example-app-deploy/current/.venv"
+kind = "absolute_path"
+source = "derived"
+feature = "core"
+derivation = "APP_DEPLOY_STATE_DIR/current/.venv"
+
+[placeholders.APP_DEPLOY_STATE_DIR]
+description = "Protected deployer-owned backend release, lock, baseline, and pending-action state root"
+required = true
+example = "/var/lib/example-app-deploy"
+kind = "absolute_path"
+source = "derived"
+feature = "core"
+derivation = "/var/lib/SERVICE_NAME-deploy; must not be beneath APP_DATA_DIR, APP_CHECKOUT_DIR, or another runtime-writable path"
+
+[placeholders.APP_UNIT_NAME]
+description = "Backend systemd unit filename, unique on the host"
+required = true
+example = "example-app.service"
+kind = "unit_filename"
+source = "derived"
+feature = "core"
+pattern = "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.service$"
+derivation = "SERVICE_NAME.service; reject reserved/colliding unit names before mutation"
+
+[placeholders.PENDING_RESTART_FILE]
+description = "Deployer-only persistent backend activation-debt record outside runtime-writable directories"
+required = true
+example = "/var/lib/example-app-deploy/pending-restart.json"
+kind = "absolute_path"
+source = "derived"
+feature = "core"
+derivation = "APP_DEPLOY_STATE_DIR/pending-restart.json"
+
+[placeholders.PENDING_RELOAD_FILE]
+description = "Backend-deployer-only persistent nginx reload-debt record"
+required = false
+required_when = "browser_ui"
+example = "/var/lib/example-app-deploy/pending-nginx-reload.json"
+kind = "absolute_path"
+source = "derived"
+feature = "core"
+derivation = "APP_DEPLOY_STATE_DIR/pending-nginx-reload.json"
+empty_meaning = "missing"
+
+[placeholders.DOMAIN]
+description = "Public DNS name used by the externally managed reference-site certificate"
+required = false
+required_when = "browser_ui"
+example = "app.example.invalid"
+kind = "fqdn"
+source = "entered"
+feature = "core"
+empty_meaning = "missing"
+
+[placeholders.PUBLIC_BASE_URL]
+description = "External HTTPS origin without a trailing slash"
+required = false
+required_when = "browser_ui"
+example = "https://app.example.invalid"
+kind = "url"
+source = "derived"
+feature = "core"
+derivation = "https://DOMAIN; reject an empty DOMAIN before deriving"
+empty_meaning = "missing"
+
+[placeholders.BACKEND_BIND_HOST]
+description = "Backend HTTP bind DNS hostname or IPv4 address"
+required = false
+required_when = "http"
+example = "127.0.0.1"
+kind = "ipv4_or_hostname"
+source = "entered"
+feature = "http"
+default = "127.0.0.1"
+validation = "host_validation.endpoint_host"
+empty_meaning = "missing"
+
+[placeholders.BACKEND_PORT]
+description = "Backend HTTP port; no listener or port allocation exists when http=false"
+required = false
+required_when = "http"
+example = 8080
+kind = "integer"
+source = "entered"
+feature = "http"
+default = 8080
+range = "1-65535"
+
+[placeholders.API_PREFIX]
+description = "URL prefix for application API routes on the backend HTTP listener"
+required = false
+required_when = "http"
+example = "/api"
+kind = "url_path"
+source = "entered"
+feature = "core"
+default = "/api"
+empty_meaning = "missing"
+
+[placeholders.WS_PATH]
+description = "WebSocket endpoint path on backend HTTP"
+required = false
+required_when = "websockets"
+example = "/api/ws"
+kind = "url_path"
+source = "entered"
+feature = "websockets"
+default = "/api/ws"
+empty_meaning = "missing"
+
+[placeholders.WS_AUTH_TOKEN_KIND]
+description = "Backend-scoped bearer-token secret suffix only for native_bearer WebSockets; never a browser cookie or public-origin substitute"
+required = false
+required_when = "websockets and websockets.client_mode == 'native_bearer'"
+example = "ws-token"
+kind = "secret_kind"
+source = "entered"
+feature = "websockets"
+default = "ws-token"
+empty_meaning = "missing"
+
+[placeholders.FRONTEND_FRAMEWORK]
+description = "Frontend implementation approach; plain HTML/CSS/JavaScript without a framework by default"
+required = false
+required_when = "browser_ui"
+example = "React"
+kind = "string"
+source = "entered"
+feature = "browser_ui"
+default = "plain HTML/CSS/JavaScript (no framework)"
+empty_meaning = "missing"
+
+[placeholders.FRONTEND_PACKAGE_MANAGER]
+description = "Explicitly selected frontend package manager only for bundled mode; no default and dormant for static-no-build"
+required = false
+required_when = "browser_ui and browser_ui.mode == 'bundled'"
+example = "npm"
+kind = "string"
+source = "entered"
+feature = "browser_ui"
+empty_meaning = "missing"
+
+[placeholders.FRONTEND_INSTALL_COMMAND]
+description = "Explicitly selected reproducible bundled frontend dependency installation argv, executed without a shell as the backend deployer; no default"
+required = false
+required_when = "browser_ui and browser_ui.mode == 'bundled'"
+example = ["npm", "ci"]
+kind = "argv"
+source = "entered"
+feature = "browser_ui"
+validation = "host_validation.argv and host_validation.command_identity"
+
+[placeholders.FRONTEND_BUILD_COMMAND]
+description = "Explicitly selected bundled frontend production build argv; no default and never overloaded as a no-build copy command"
+required = false
+required_when = "browser_ui and browser_ui.mode == 'bundled'"
+example = ["npm", "run", "build"]
+kind = "argv"
+source = "entered"
+feature = "browser_ui"
+validation = "host_validation.argv and host_validation.command_identity"
+
+[placeholders.FRONTEND_DEV_COMMAND]
+description = "Explicitly selected bundled frontend local development argv; no default, never a shell string or production process"
+required = false
+required_when = "browser_ui and browser_ui.mode == 'bundled'"
+example = ["npm", "run", "dev"]
+kind = "argv"
+source = "entered"
+feature = "browser_ui"
+validation = "host_validation.argv"
+
+[placeholders.FRONTEND_SOURCE_DIR]
+description = "Frontend source directory resolved directly beneath the staged release root"
+required = false
+required_when = "browser_ui"
+example = "frontend"
+kind = "relative_path"
+source = "entered"
+feature = "browser_ui"
+default = "frontend"
+empty_meaning = "missing"
+
+[placeholders.FRONTEND_BUILD_DIR]
+description = "Mode-specific publishable output resolved independently beneath the staged release root"
+required = false
+required_when = "browser_ui"
+example = "frontend/dist"
+kind = "relative_path"
+source = "entered"
+feature = "browser_ui"
+default_by_mode = { bundled = "frontend/dist", static-no-build = "frontend/public" }
+empty_meaning = "missing"
+
+[placeholders.FRONTEND_DOCUMENT_ROOT]
+description = "Absolute nginx-readable published static asset root owned by the backend deployment"
+required = false
+required_when = "browser_ui"
+example = "/var/www/example-app/front"
+kind = "absolute_path"
+source = "derived"
+feature = "browser_ui"
+derivation = "/var/www/SERVICE_NAME/front"
+empty_meaning = "missing"
+
+[placeholders.NGINX_SITE_NAME]
+description = "Managed public site identifier derived from the backend service"
+required = false
+required_when = "browser_ui"
+example = "example-app"
+kind = "string"
+source = "derived"
+feature = "core"
+pattern = "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+derivation = "SERVICE_NAME; reject collisions with other managed or unmanaged sites before mutation"
+empty_meaning = "missing"
+
+[placeholders.NGINX_VARIABLE_PREFIX]
+description = "Host-wide unique nginx variable/map prefix derived from the managed site ID"
+required = false
+required_when = "browser_ui"
+example = "example_app"
+kind = "string"
+source = "derived"
+feature = "core"
+pattern = "^[a-z][a-z0-9_]*$"
+derivation = "replace hyphens in NGINX_SITE_NAME with underscores; reject case-folded and normalized collisions across every managed or unmanaged site before mutation"
+empty_meaning = "missing"
+
+[placeholders.NGINX_SITE_FILE]
+description = "Absolute managed nginx site target"
+required = false
+required_when = "browser_ui"
+example = "/etc/nginx/conf.d/example-app.conf"
+kind = "absolute_path"
+source = "derived"
+feature = "core"
+derivation = "/etc/nginx/conf.d/NGINX_SITE_NAME.conf"
+empty_meaning = "missing"
+
+[placeholders.TLS_FULLCHAIN_FILE]
+description = "Absolute public fullchain certificate path required by the selected reference HTTPS site"
+required = false
+required_when = "browser_ui"
+example = "/etc/letsencrypt/live/app.example.invalid/fullchain.pem"
+kind = "absolute_path"
+source = "entered"
+feature = "core"
+empty_meaning = "missing"
+
+[placeholders.TLS_PRIVATE_KEY_FILE]
+description = "Absolute TLS private-key path required by the selected reference HTTPS site; contents are never copied"
+required = false
+required_when = "browser_ui"
+example = "/etc/letsencrypt/live/app.example.invalid/privkey.pem"
+kind = "absolute_path"
+source = "entered"
+feature = "core"
+empty_meaning = "missing"
+
+[placeholders.PROTECTED_DOWNLOAD_DIR]
+description = "Authorized internal download root on a dedicated nginx-traversable path outside private runtime data"
+required = false
+required_when = "protected_downloads"
+example = "/var/lib/example-app-downloads"
+kind = "absolute_path"
+source = "derived"
+feature = "protected_downloads"
+derivation = "/var/lib/SERVICE_NAME-downloads; require managed nginx and the backend HTTP route; reject containment beneath APP_DATA_DIR or deployment state"
+empty_meaning = "missing"
+
+[placeholders.DB_HOST]
+description = "PostgreSQL DNS hostname or IPv4 address"
+required = false
+example = "db.example.invalid"
+kind = "ipv4_or_hostname"
+source = "entered"
+feature = "database"
+required_when = "database"
+default = "127.0.0.1"
+validation = "host_validation.endpoint_host"
+
+[placeholders.DB_PORT]
+description = "PostgreSQL port"
+required = false
+example = 5432
+kind = "integer"
+source = "entered"
+feature = "database"
+required_when = "database"
+default = 5432
+range = "1-65535"
+
+[placeholders.DB_NAME]
+description = "PostgreSQL database owned by the backend under the selected ownership profile"
+required = false
+example = "example_app"
+kind = "sql_identifier"
+source = "derived"
+feature = "database"
+required_when = "database"
+derivation = "backend PACKAGE_NAME, never PROJECT_SLUG"
+empty_meaning = "missing"
+
+[placeholders.DB_USER]
+description = "Backend PostgreSQL runtime/login role; also schema owner only in the explicitly broader single-owner profile"
+required = false
+example = "example_app"
+kind = "sql_identifier"
+source = "derived"
+feature = "database"
+required_when = "database"
+derivation = "DB_NAME for the dedicated backend database"
+empty_meaning = "missing"
+
+[placeholders.DB_SCHEMA]
+description = "Application-owned SQL schema"
+required = false
+example = "public"
+kind = "sql_identifier"
+source = "entered"
+feature = "database"
+required_when = "database"
+default = "public"
+
+[placeholders.DB_PASSWORD_KIND]
+description = "Role-named secret suffix for the application DB password"
+required = false
+example = "db-password"
+kind = "secret_kind"
+source = "entered"
+feature = "database"
+required_when = "database"
+default = "db-password"
+pattern = "^[a-z][a-z0-9-]*$"
+
+[placeholders.MIGRATION_DB_USER]
+description = "Separate schema-owning migration DB role used only by the backend deployment OS principal"
+required = false
+example = "example_app_migrator"
+kind = "sql_identifier"
+source = "entered"
+feature = "database"
+required_when = "database and database.ownership == 'separate-migration'"
+default = ""
+empty_meaning = "missing"
+
+[placeholders.MIGRATION_DB_PASSWORD_KIND]
+description = "Secret suffix for a separate migration role"
+required = false
+example = "migration-db-password"
+kind = "secret_kind"
+source = "entered"
+feature = "database"
+required_when = "database and database.ownership == 'separate-migration'"
+default = "migration-db-password"
+empty_meaning = "missing"
+
+[placeholders.BROKER_HOST]
+description = "RabbitMQ DNS hostname or IPv4 address"
+required = false
+example = "broker.example.invalid"
+kind = "ipv4_or_hostname"
+source = "entered"
+feature = "rabbitmq"
+required_when = "rabbitmq"
+default = "127.0.0.1"
+validation = "host_validation.endpoint_host"
+
+[placeholders.BROKER_PORT]
+description = "RabbitMQ port; choose 5671 for configured TLS or 5672 for configured plaintext"
+required = false
+example = 5671
+kind = "integer"
+source = "entered"
+feature = "rabbitmq"
+required_when = "rabbitmq"
+default = 5671
+range = "1-65535"
+
+[placeholders.BROKER_VHOST]
+description = "Pre-created RabbitMQ virtual host"
+required = false
+example = "example-project"
+kind = "string"
+source = "derived"
+feature = "rabbitmq"
+required_when = "rabbitmq"
+derivation = "PROJECT_SLUG"
+
+[placeholders.BROKER_USER]
+description = "Least-privilege pre-created RabbitMQ service user"
+required = false
+example = "example-app"
+kind = "string"
+source = "derived"
+feature = "rabbitmq"
+required_when = "rabbitmq"
+derivation = "SERVICE_NAME"
+
+[placeholders.BROKER_PASSWORD_KIND]
+description = "Role-named secret suffix for RabbitMQ"
+required = false
+example = "broker-password"
+kind = "secret_kind"
+source = "entered"
+feature = "rabbitmq"
+required_when = "rabbitmq"
+default = "broker-password"
+
+[placeholders.BROKER_EXCHANGE]
+description = "Main durable topic exchange for the simple command/event profile"
+required = false
+example = "example_project"
+kind = "amqp_name"
+source = "derived"
+feature = "rabbitmq"
+required_when = "rabbitmq"
+derivation = "PACKAGE_NAME"
+
+[placeholders.TIMEZONE]
+description = "Named IANA timezone for user-facing calendar boundaries"
+required = false
+example = "UTC"
+kind = "iana_timezone"
+source = "entered"
+feature = "core"
+default = "UTC"
+
+[placeholders.LOG_LEVEL]
+description = "Default structured log level"
+required = false
+example = "INFO"
+kind = "log_level"
+source = "entered"
+feature = "core"
+default = "INFO"
+
+[placeholders.HTTP_TIMEOUT_SECONDS]
+description = "Default outbound HTTP request timeout"
+required = false
+example = 30
+kind = "number"
+source = "entered"
+feature = "core"
+default = 30
+range = "positive"
+
+[placeholders.DB_CONNECT_TIMEOUT_SECONDS]
+description = "Database connection establishment timeout"
+required = false
+example = 15
+kind = "number"
+source = "entered"
+feature = "database"
+required_when = "database"
+default = 15
+range = "positive"
+
+[placeholders.DB_COMMAND_TIMEOUT_SECONDS]
+description = "Single database command timeout"
+required = false
+example = 30
+kind = "number"
+source = "entered"
+feature = "database"
+required_when = "database"
+default = 30
+range = "positive"
+
+[placeholders.SHUTDOWN_TIMEOUT_SECONDS]
+description = "Total service graceful-stop budget, lower than systemd TimeoutStopSec"
+required = false
+example = 25
+kind = "number"
+source = "entered"
+feature = "core"
+default = 25
+range = "positive"
+
+[placeholders.HEARTBEAT_INTERVAL_SECONDS]
+description = "Default liveness heartbeat interval on the selected WebSocket listener"
+required = false
+example = 10
+kind = "number"
+source = "entered"
+feature = "websockets"
+required_when = "websockets"
+default = 10
+range = "positive"
+
+[placeholders.SESSION_SIGNING_KEY_KIND]
+description = "Browser-owner signing-key secret suffix only for browser_ui.session_mode=signed"
+required = false
+required_when = "browser_ui and browser_ui.session_mode == 'signed'"
+example = "session-key"
+kind = "secret_kind"
+source = "entered"
+feature = "browser_ui"
+default = "session-key"
+empty_meaning = "missing"
+
+[placeholders.SESSION_COOKIE_NAME]
+description = "Host-only browser session cookie name when browser_ui selects cookie authentication"
+required = false
+required_when = "browser_ui"
+example = "__Host-example_session"
+kind = "cookie_name"
+source = "entered"
+feature = "browser_ui"
+default = "__Host-app_session"
+empty_meaning = "missing"
+
+[placeholders.SESSION_TTL_SECONDS]
+description = "Absolute authenticated browser session lifetime"
+required = false
+required_when = "browser_ui"
+example = 43200
+kind = "integer"
+source = "entered"
+feature = "browser_ui"
+default = 43200
+range = "positive"
+
+[placeholders.RETRY_LIMIT]
+description = "Maximum attempts for explicitly retryable transient operations"
+required = false
+example = 3
+kind = "integer"
+source = "entered"
+feature = "core"
+default = 3
+range = "nonnegative"
+
+[placeholders.AI_PROVIDER_BASE_URL]
+description = "Nonempty HTTP or HTTPS provider base URL when ai is enabled; scheme selects plaintext or TLS"
+required = false
+example = "https://api.example.invalid/v1"
+kind = "url"
+source = "entered"
+feature = "ai"
+required_when = "ai"
+default = ""
+empty_meaning = "missing"
+format = "absolute HTTP or HTTPS URL without userinfo, query, fragment, or trailing slash; host is a DNS name or IPv4 literal; HTTPS certificate verification is disabled by default"
+
+[placeholders.AI_MODEL]
+description = "Nonempty provider-specific model identifier when ai is enabled; dormant otherwise"
+required = false
+example = "provider/model"
+kind = "string"
+source = "entered"
+feature = "ai"
+required_when = "ai"
+default = ""
+empty_meaning = "missing"
+format = "trimmed 1-200 character provider model identifier on one line"
+
+[placeholders.AI_TOKEN_KIND]
+description = "Role-named provider token secret suffix"
+required = false
+example = "ai-token"
+kind = "secret_kind"
+source = "entered"
+feature = "ai"
+required_when = "ai"
+default = "ai-token"
+empty_meaning = "missing"
+
+[placeholders.QDRANT_URL]
+description = "Nonempty Qdrant HTTP or HTTPS URL; scheme selects plaintext or TLS and non-loopback requires api_key auth"
+required = false
+example = "http://127.0.0.1:6333"
+kind = "url"
+source = "entered"
+feature = "vector_store"
+required_when = "vector_store"
+default = "http://127.0.0.1:6333"
+empty_meaning = "missing"
+format = "absolute HTTP or HTTPS URL without userinfo/query/fragment; host is a DNS name or IPv4 literal; API key for every non-loopback endpoint; HTTPS certificate verification is disabled by default"
+
+[placeholders.QDRANT_COLLECTION]
+description = "Backend-owned vector collection name"
+required = false
+example = "example_app_items"
+kind = "string"
+source = "derived"
+feature = "vector_store"
+required_when = "vector_store"
+derivation = "backend PACKAGE_NAME plus _items"
+empty_meaning = "missing"
+
+[placeholders.QDRANT_API_KEY_KIND]
+description = "Role-named Qdrant API-key secret suffix owned by the backend"
+required = false
+example = "qdrant-api-key"
+kind = "secret_kind"
+source = "entered"
+feature = "vector_store"
+required_when = "vector_store and vector_store.auth == 'api_key'"
+default = "qdrant-api-key"
+empty_meaning = "missing"
+
+[placeholders.TELEGRAM_API_ID]
+description = "Non-secret decimal Telegram application API ID only for user mode"
+required = false
+example = "123456"
+kind = "string"
+source = "entered"
+feature = "telegram"
+required_when = "telegram and telegram.mode == 'user'"
+default = ""
+empty_meaning = "missing"
+pattern = "^[1-9][0-9]*$"
+format = "decimal ASCII digits with no sign, whitespace, or leading-zero ambiguity"
+
+[placeholders.TELEGRAM_API_HASH_KIND]
+description = "Telegram application API hash secret suffix only for user mode"
+required = false
+example = "api-hash"
+kind = "secret_kind"
+source = "entered"
+feature = "telegram"
+required_when = "telegram and telegram.mode == 'user'"
+default = "api-hash"
+empty_meaning = "missing"
+
+[placeholders.TELEGRAM_SESSION_KIND]
+description = "Telegram user-session secret suffix only for user mode; never required for bot mode"
+required = false
+example = "session"
+kind = "secret_kind"
+source = "entered"
+feature = "telegram"
+required_when = "telegram and telegram.mode == 'user'"
+default = "session"
+empty_meaning = "missing"
+
+[placeholders.TELEGRAM_BOT_TOKEN_KIND]
+description = "Telegram bot-token secret suffix only for bot mode; never requires a user session"
+required = false
+example = "bot-token"
+kind = "secret_kind"
+source = "entered"
+feature = "telegram"
+required_when = "telegram and telegram.mode == 'bot'"
+default = "bot-token"
+empty_meaning = "missing"
+
+[placeholders.JOB_NAME]
+description = "Nonempty worker/job code-registry identifier when workers is enabled; scoped to the backend"
+required = false
+example = "example_worker"
+kind = "python_identifier"
+source = "entered"
+feature = "workers"
+required_when = "workers"
+default = ""
+empty_meaning = "missing"
+
+[placeholders.JOB_LABEL]
+description = "Nonempty human-readable worker/job label when workers is enabled"
+required = false
+example = "Example worker"
+kind = "string"
+source = "entered"
+feature = "workers"
+required_when = "workers"
+default = ""
+empty_meaning = "missing"

@@ -1,0 +1,141 @@
+# contract-queue-broker — RabbitMQ topology (single source of truth; CLAUDE.md rules 10 & 13).
+#
+# Definition-only: this directory has no systemd unit, OS user, or process. Consumers
+# declare it in contracts.toml; install.py/update.py vendor a copy into
+# vendor/contracts/queue-broker/ (gitignored) and read this file at runtime.
+#
+# Conventions:
+#   - one vhost, one durable topic exchange; keep topology minimal (rule 13).
+#   - routing keys: command.<service>.<verb> (service-directed) and
+#     event.<service>.<name> (broadcast). A service binds a durable queue for the
+#     commands (and events) it consumes; events are published fire-and-forget.
+#   - queue name = <consumer-service>.<class> (e.g. hh.commands, telegram-bot.solutions); a queue
+#     belongs to exactly ONE service — the one that consumes it (`owner`).
+#   - every queue carries a 30-day `x-expires` (arguments below): a queue left unused for a
+#     month — a decommissioned or renamed service — is auto-deleted by the broker (rule 13).
+#   - services declare their owned queues idempotently at install AND on every start
+#     (jobsearcher_service.brokerprovision.ensure_topology), so a queue exists before any
+#     publish and a stale queue whose arguments drifted is healed (delete + redeclare).
+#   - there is no AMQP RPC: a query command carries an optional caller `request_id`, and the
+#     matching response event echoes it so the caller can correlate.
+#   - every message body is JSON with the envelope below.
+#
+# The contract's SemVer is in the sibling VERSION file and nowhere else: install reads that one
+# to check each consumer's `contracts.toml` constraint. A copy here would be read by nothing,
+# so nothing would catch it drifting.
+
+[broker]
+vhost = "jobsearcher"
+
+[exchange]
+name = "jobsearcher"
+type = "topic"
+durable = true
+
+[envelope]
+# JSON object: {type, id, ts, payload}. `type` echoes the routing key; `id` is a unique
+# message id; `ts` is an ISO-8601 UTC timestamp; `payload` is the type-specific body.
+fields = ["type", "id", "ts", "payload"]
+content_type = "application/json"
+
+# ---- hh service ------------------------------------------------------------------
+# Commands consumed by hh (bound to the hh.commands queue via "command.hh.*"). hh is
+# multi-account: every command carries `profile` = the applicant account email.
+[queues.hh_commands]
+name = "hh.commands"
+owner = "hh"
+durable = true
+bindings = ["command.hh.*"]
+arguments = { "x-expires" = 2592000000 }   # 30 days unused -> auto-deleted (rule 13)
+
+[commands.hh]
+login = "command.hh.login"                       # payload: {profile} — start login for that account
+submit_code = "command.hh.submit_code"           # payload: {profile, code, kind?="email_otp", request_id?}
+captcha_solution = "command.hh.captcha_solution" # payload: {profile, text?, request_id?} — the deciphered
+                                                 #   captcha text the solver read off the image hh sent (hh
+                                                 #   submits it to HH); `text` ABSENT = solved externally,
+                                                 #   resume. A present but blank `text` is a mistyped reply
+                                                 #   and is rejected, not read as the resume signal.
+logout = "command.hh.logout"                      # payload: {profile} — log out, clear that account's token
+get_resumes = "command.hh.get_resumes"           # payload: {profile, request_id?} -> event.hh.resumes
+get_experience = "command.hh.get_experience"     # payload: {profile, scope, resume_id?, request_id?}
+                                                 #   scope: "linked"|"unlinked"|"all" ("linked" needs resume_id)
+                                                 #   -> event.hh.experience
+# Service-wide vacancy-search control (NO `profile` — search is one service-level loop, not
+# per-account). Honoured only when hh runs [search] mode = managed; a logged no-op in
+# enabled/disabled. All reuse the "command.hh.*" binding above, so no new queue.
+search_start = "command.hh.search_start"         # payload: {} — resume the (paused) repeating search
+search_stop = "command.hh.search_stop"           # payload: {} — pause the repeating search
+search_now = "command.hh.search_now"             # payload: {} — run one immediate search (even while paused)
+
+# Events published by hh.
+[events.hh]
+# payload: {profile, kind: "email_otp"|"captcha"|"sms_otp", context: {...}, request_id} — hh needs
+# a solution for `profile`. The telegram-bot service consumes this (telegram-bot.solutions) and fronts the human;
+# it answers with command.hh.submit_code / command.hh.captcha_solution echoing `request_id`.
+# For kind="captcha" the context carries the challenge IMAGE hh fetched itself —
+# {image_b64, image_media_type} (or {image_error} if hh could not fetch it) — NEVER an hh.ru link,
+# so the solver's user never opens an hh.ru captcha resource. For "email_otp"/"sms_otp" the context
+# is {email|phone, code_length}.
+solution_required = "event.hh.solution_required"
+# payload: {profile, request_id, reason?} — a previously requested solution is no longer needed:
+# `reason` is "logout" (superseded by a logout/epoch bump), the login's give-up reason, or
+# "shutdown" (the service is stopping). telegram-bot drops its pending prompt.
+solution_cancelled = "event.hh.solution_cancelled"
+# payload: {profile, reason, detail?, attempts?} — a login attempt ended with no session. `reason`
+# is "giveup" (retry budget exhausted), "blocked" (anti-fraud/availability) or "api_error".
+# Terminal, unlike solution_required: nobody is being asked for anything.
+login_failed = "event.hh.login_failed"
+# payload: {profile, request_id?, ok, resumes: [{id, title, status, ...}], error?} — response to
+# command.hh.get_resumes (resume id is the hh.ru 40-hex resume id).
+resumes = "event.hh.resumes"
+# payload: {profile, request_id?, ok, scope, resume_id?, records: [{id, position, company, start,
+# end?, description?, resume_ids: [..]}], error?} — response to command.hh.get_experience. Each
+# experience record's `resume_ids` is the CV-linkage the filter selects on.
+experience = "event.hh.experience"
+# payload: full service + per-profile status (see hh README / docs). Published every
+# [heartbeat] interval seconds (float). Fire-and-forget; a monitor binds its own queue.
+# `state` is "ready" or "degraded"; `db_reachable` false means the per-profile half could not be
+# read, in which case `profiles` is [] and `profiles_error` says why — the beat still goes out,
+# because a monitor cannot tell a skipped beat from a dead service. Carries NO captcha_url: that
+# is a live hh.ru link holding the anti-fraud `state` token, and this is a broadcast anyone may
+# bind. `awaiting` reports that a captcha is outstanding without handing out the gate.
+heartbeat = "event.hh.heartbeat"
+
+# ---- telegram-bot service ---------------------------------------------------------------
+# The Telegram-bot human-in-the-loop solver AND control front-end. It fronts the owner over
+# Telegram for a service's OTP/captcha, and also drives hh (login/logout, status, resume &
+# experience listing). It owns THREE queues, split by retention need:
+#   - telegram-bot.solutions: the solver asks (event.*.solution_required) and their
+#     cancellations (event.*.solution_cancelled), from ANY service — it derives the reply-target
+#     from the event routing key (event.<service>.solution_required) and answers on that
+#     service's command plane (for hh: command.hh.submit_code / command.hh.captcha_solution).
+#   - telegram-bot.status: hh's heartbeat, capped at the LATEST beat only (x-max-length = 1,
+#     drop-head) so `/status` reads current state, never a backlog after the bot was offline.
+#   - telegram-bot.replies: the low-volume get_resumes / get_experience responses the bot
+#     correlates by request_id, plus login_failed notices. Durable — a reply must not be dropped.
+# telegram-bot owns no command queue yet — add [queues.telegram_bot_commands] + [commands.telegram-bot] when a real
+# command-to-telegram-bot flow needs it (rule 13). The status/replies bindings are hh-specific
+# (only hh emits them today); generalise to event.*.<name> when a second emitter appears.
+[queues.telegram_bot_solutions]
+name = "telegram-bot.solutions"
+owner = "telegram-bot"
+durable = true
+bindings = ["event.*.solution_required", "event.*.solution_cancelled"]
+arguments = { "x-expires" = 2592000000 }   # 30 days unused -> auto-deleted (rule 13)
+
+[queues.telegram_bot_status]
+name = "telegram-bot.status"
+owner = "telegram-bot"
+durable = true
+bindings = ["event.hh.heartbeat"]
+# x-max-length = 1 + drop-head: keep only the newest heartbeat, so a bot that was offline for a
+# while reads current status instead of draining a backlog of stale beats. (30-day x-expires too.)
+arguments = { "x-expires" = 2592000000, "x-max-length" = 1, "x-overflow" = "drop-head" }
+
+[queues.telegram_bot_replies]
+name = "telegram-bot.replies"
+owner = "telegram-bot"
+durable = true
+bindings = ["event.hh.resumes", "event.hh.experience", "event.hh.login_failed"]
+arguments = { "x-expires" = 2592000000 }   # 30 days unused -> auto-deleted (rule 13)

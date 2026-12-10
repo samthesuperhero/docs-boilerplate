@@ -1,0 +1,13 @@
+# PostgreSQL with asyncpg
+
+Generate product `docs/DATABASE.md` with the owner of the cluster, database, credentials, schema and backups. For an existing cluster give the DBA an access request naming the database, runtime and migration principals, allowed source hosts, schema permissions, TLS trust chain and network endpoint. Keep cluster administration outside application install. Grant only the schema operations each principal needs; read-only access must also apply to newly created objects. For remote connections validate the server's hostname and CA. Verify the actual connection identity, encrypted transport and denied access outside the intended database.
+
+Use one asyncpg pool per backend process. Bound acquisition, connect, query and shutdown separately. Use transactions for multi-step writes; pass parameters as values. On a lost connection discard it and reacquire; retry reads or known-idempotent writes only. A timeout after commit is ambiguous. Use stable identifiers and a durable lookup to reconcile the result. Return a bounded dependency-unavailable outcome and expose recovery via readiness.
+
+Check in ordered, immutable, versioned plain-SQL files. Keep applied versions and checksums in a migration ledger. Serialize runners with a database lock, verify checksums, apply each transactional migration and record its version in the same transaction. Specify restart/recovery for operations requiring execution outside a transaction. Apply before activating code that depends on the new schema. Test clean bootstrap, upgrade from the previous released schema, concurrent attempts and interruption. For destructive changes document tested backup restoration and staged compatibility.
+
+Give each domain component a clear table owner. Define uniqueness, indexes and checkpoint semantics around actual queries. Distinguish event timestamp, observation time and processing time. For derived reports use explicit timezone/range boundaries and a documented aggregation grain. Separate expensive historical backfills from routine install/update, with checkpoints and an operator-visible progress query.
+
+## Verify access from the installed service
+
+Test under the relevant application identities. Inspect `current_user`, `current_database()` and the current connection in `pg_stat_ssl`. Run a bounded read of an allowed table and a denied operation for a restricted role. For external PostgreSQL, document the database/user/source restrictions in `pg_hba.conf` and the trusted CA path for private PKI. Keep migration access separate where the operator supplies distinct principals. Confirm grants on sequences and future tables when needed; test from the service host after certificate renewal or role rotation.

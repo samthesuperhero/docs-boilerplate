@@ -5,21 +5,48 @@ Use the Python validator before implementation and after rendering as described 
 ## Agent review
 
 - Trace the first product operation from user input through the real entry point to an observable result. Verify the root README against a new checkout. Review the profile, architecture, decision log, operations and enabled interface documents for consistent names and ownership.
-- Verify LF and Git mode 100755 for both root wrappers with `git ls-files --stage -- install update`. Run Ruff lint and format checks, pytest and pytest-asyncio tests in the supported Python environment. Exercise an invalid config, bounded dependency outage, duplicate request and shutdown during active work where applicable.
+- Verify LF and Git mode 100755 for both root wrappers with `git ls-files --stage -- install update`. Run Ruff lint checks with E501/W505 disabled (no width-based formatting gates), pytest and pytest-asyncio tests in the supported Python environment. Exercise an invalid config, bounded dependency outage, duplicate request and shutdown during active work where applicable.
 - For a master change dry-run a minimal backend, a PostgreSQL/browser-session backend and a broker participant using each mode. Verify that the first gets only core docs, the second receives session/HTTP/database/asset contracts and the third receives the operator handoff. Remove a selected value, break a dependency, retain an inactive profile row and leave a placeholder unexpanded; each must fail validation.
 
-## Real-host suite required in each product
+## Mandatory development deliverables and in-code documentation
 
-Implement product-specific pytest host tests marked `host_preflight` and `host_smoke`. Lifecycle scripts invoke these under the selected venv against the selected local release with bounded deadlines. Run read-only probes or explicitly isolated disposable test resources. Expose a diagnostic command to rerun the same suites. Provide the results in install/update reports.
+- Verify substantive `docs/DEVLOG.md`, `docs/DECISIONS.md` and `docs/DEVELOPMENT.md` for every profile. Trace development decisions/actions and validation outcomes to the actual changes; ensure failed/skipped checks and unresolved work are recorded accurately. Live README, architecture, operations, stack and interface docs must describe the current implementation.
+- Verify root AGENTS.md carries the mandatory agent rule from [DEVELOPMENT.md](DEVELOPMENT.md). A chat response or commit message does not replace these deliverables.
+- Inventory all authored non-HTML constructs, including private helpers, objects/fields, parameters, tests, migrations, JS callbacks and CSS rules/tokens. Check complete adjacent standard documentation, signature/behavior agreement, cross-module contracts and meaningful examples. No empty stubs or identifier-only restatements.
+- Run approved documentation checks and inspect IDE rendering/signature help where supported. Record the editor configuration, tested interfaces and any limitations. CSS/shell/SQL require valid native documentation comments and explicit manual coverage review; do not claim unsupported structured docstring features. Missing records or source documentation block completion.
+
+## Placeholder and unrestricted-line checks
+
+- Check each file that uses placeholders has complete definitions at its top, including service identifier, source of values, constraints and rendering rules. Verify Markdown shows angle-bracket placeholders literally and all local definitions agree.
+- Verify coding instructions, linters, tests, CI/pre-commit, import formatting and editor settings impose NO line-length limit. Disable E501/W505 and equivalents; do not substitute a larger finite width. Do not run formatters or format-check gates that wrap based on width. An otherwise valid long source/docstring/comment line must pass without a length warning or failure and without width-driven rewriting. Syntax and semantic checks remain required.
+
+## Host verification and optional test package
+
+Baseline host/config/schema/identity/readiness verification is mandatory in every product. When `features.host_tests` is selected, the AI coding agent develops the relevant package following [HOST-TESTS.md](HOST-TESTS.md); its preflight and smoke phases run on every install/update with green PASSED, red FAILED and yellow WARNING states and explicit CLI warning decisions. Without that option no dedicated test package is required. The scenarios below remain acceptance obligations, verified through lifecycle checks and documented development/manual tests as appropriate.
 
 | Scenario | Observable evidence on each supported RHEL-family release |
 | --- | --- |
-| Clean host / versioned Python | From a fresh clone run only the documented install steps. With an older default and a qualifying versioned executable discover/select the latter, create one venv and start the expected unit. With none qualifying exit before provisioning. |
-| Install rerun | Preserve config, credentials and durable state. Verify ownership, modes, SELinux access, unit identity, installed revision, journald redaction and actual first safe operation. |
-| Update | Pull a real fast-forward change. Prove new updater code ran, unit reloaded when necessary, compatible schema applied and selected assets reached nginx. A no-change rerun remains healthy. |
+| Clean host / versioned Python | From a fresh clone run only the documented install steps. With an older default and a qualifying versioned executable discover/select the latter, create one venv and start the expected unit. With none qualifying, install the approved versioned Python RPM when available; with no approved source, exit before provisioning. |
+| Install rerun | Preserve config, credentials and durable state. Verify ownership, modes, SELinux access only in active mode, unit identity, installed revision, journald redaction and actual first safe operation. |
+| Update | Pull a real fast-forward change. Prove new updater code ran, unit reloaded when necessary, compatible schema applied and selected assets reached nginx. A no-change rerun remains healthy and runs the selected host-test package if enabled. |
 | Migration fixtures | Exercise new default, inherited and intentionally empty values, comments, retired key, unambiguous rename, conflicting rename, missing secret, symlink and malformed file. Verify effective values, safe backups and permissions. |
 | Interruption and recovery | Interrupt after pull and after a changed resource before restart. Retry, observe a single owed activation, check recorded revision and health. Simulate failed readiness and verify the documented recovery procedure. |
 | Selected dependencies | Test allowed and denied operations with application credentials; verify timeout behavior and recovery. For browser UI verify the public HTTPS release, keyboard workflow and session lifecycle when enabled. |
 | Reports | Check success and failure exit codes and summaries. Inject synthetic secret strings in failing paths and verify absence from console, journal and diagnostic output. |
 
 Use disposable hosts for install/update fault injection. The product's routine production-host suite must stay bounded and safe for existing data.
+
+## Mandatory checks for this lifecycle contract
+
+- Run `python -B docs-boilerplate/validate.py` and `python -B -m unittest discover -s docs-boilerplate/tests`. Validate copied-kit provenance without the source checkout or Git metadata. Check LF/CRLF copies yield the same fingerprint and a real content change fails the stored fingerprint. Render minimal, PostgreSQL/session and both broker-mode profiles; verify missing values, broken dependencies, inactive rows and unresolved placeholders fail.
+- On disposable supported RHEL, current CentOS Stream and Fedora Server targets, exercise root-owned and operator-owned clones: direct root and sudo from the repo root; helpers from `scripts/`. Reject non-root and wrong-directory calls without mutation. Verify Git operations retain checkout ownership and use the checkout owner's credentials. Never claim host support from a local validator run.
+- Verify the automatically created service user/group, non-login status, stable UID/GID, unit User/Group and actual process identity. Prove runtime cannot write code, units, live config or lifecycle journal, or read migration credentials. Test account-name collisions, symlinks and unsafe directory permissions.
+- Run install twice and update twice, with and without changes. Compare secret hashes, data, resource counts, effective settings, backup counts and service restart/nginx reload counters. Only necessary changes are allowed; interrupted phases resume without duplicated effects. No-change runs still execute health checks and, when selected, the host-test package.
+- Exercise config migrations for every inventory entry, especially an edited live nginx site plus unrelated sites. Test candidate validation failure, reload failure, existing comments/overrides, missing secrets, conflicting renames, multi-file interruption and restoration. Prove unrelated site bytes remain unchanged and no invalid config is reloaded.
+- Verify PostgreSQL empty initialization and upgrade, ledger/checksum integrity, runtime grants, concurrent runners, before/after-commit interruption, nontransactional recovery and maintenance-mode changes. Verify no dependent service activates before required schema and bootstrap data exist.
+- Compare actual files, owners, modes, SELinux labels only in active mode, units, network rules and external resources against the expanded deployment table. Verify retention and secret redaction. Review dependency diffs against explicit operator approvals and exact runtime/build/test/RPM manifests; reject unapproved additions or version changes.
+
+- Validate both explicit SELinux choices and reject a missing/invalid choice. Active-mode products must demonstrate access with enforcement enabled. Disabled-mode products assume a disabled host and must contain no SELinux integration, packages or probes; never have lifecycle tooling switch the host mode.
+- If the host-test package is selected, verify all result colors/text, hard-failure blocking, warning continue/retry/abort prompts, safe defaults for EOF/noninteractive runs, per-run acceptance records and truthful exit status as specified in HOST-TESTS.md. If unselected, verify no optional host-test artifacts are required and baseline checks still run.
+
+These are product acceptance obligations. The master kit defines contracts and a selection validator; it does not contain runnable product install/update scripts or evidence that any host deployment has passed.

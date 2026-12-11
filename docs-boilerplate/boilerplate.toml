@@ -1,8 +1,8 @@
 # Schema and design-time choices only. Suggestions require a human answer.
-schema = 1
+schema = 2
 profile_template = "templates/PROFILE.md"
 profile_output = "docs/PROFILE.md"
-core_documents = ["README.md", "AGENTS.md", "docs/ARCHITECTURE.md", "docs/DECISIONS.md", "docs/OPERATIONS.md"]
+core_documents = ["README.md", "AGENTS.md", "docs/ARCHITECTURE.md", "docs/DECISIONS.md", "docs/OPERATIONS.md", "docs/STACK.md", "docs/DEVLOG.md", "docs/DEVELOPMENT.md"]
 
 [topology]
 backend_deployables = 1
@@ -35,11 +35,15 @@ type = "text"
 [fields.process_layout]
 type = "text"
 
+[fields.selinux_mode]
+type = "enum"
+choices = ["active", "disabled"]
+
 [fields.target_releases]
 type = "text_list"
 
-[fields.master_commit]
-type = "commit"
+[fields.master_fingerprint]
+type = "fingerprint"
 
 [fields.asset_mode]
 type = "enum"
@@ -184,3 +188,13 @@ path = "docs/TELEGRAM-USER.md"
 [documents.diag]
 guard = "diagnostics"
 path = "docs/DIAGNOSTICS.md"
+
+[features.host_tests]
+requires = []
+
+[guards.host_checks]
+source = "host_tests"
+
+[documents.host_tests]
+guard = "host_checks"
+path = "docs/HOST-TESTS.md"

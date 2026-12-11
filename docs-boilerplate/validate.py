@@ -1,5 +1,6 @@
 """Validate the master kit, a design interview, or an instantiated product."""
 import argparse
+import hashlib
 import re
 import sys
 import tomllib
@@ -9,8 +10,31 @@ KIT = Path(__file__).resolve().parent
 SLOT = re.compile(r"\{\{([a-z_]+)\}\}")
 IF = re.compile(r"<!-- if ([a-z_]+) -->")
 SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
-COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
-TYPES = {"text", "slug", "commit", "text_list", "enum", "service_modes"}
+FINGERPRINT = re.compile(r"sha256:[0-9a-f]{64}")
+RELEASE = re.compile(r"(?:RHEL|CentOS Stream|Fedora Server) [0-9]+(?:\.[0-9]+)*")
+TYPES = {"text", "slug", "fingerprint", "text_list", "enum", "service_modes"}
+
+
+def kit_fingerprint(kit):
+    """Hash copied kit paths/content, independent of checkout and text EOLs."""
+    digest = hashlib.sha256()
+    for file in sorted(kit.rglob("*"), key=lambda p: p.relative_to(kit).as_posix()):
+        relative = file.relative_to(kit)
+        if any(part in {".git", "__pycache__", ".pytest_cache"} for part in relative.parts):
+            continue
+        if file.suffix in {".pyc", ".pyo"}:
+            continue
+        require(not file.is_symlink(), file, "kit symlinks are not allowed")
+        if not file.is_file():
+            continue
+        name = relative.as_posix().encode("utf-8")
+        content = file.read_bytes()
+        if file.suffix in {".md", ".toml", ".py"} or file.name == ".gitattributes":
+            content = content.replace(b"\r\n", b"\n")
+        for value in (name, content):
+            digest.update(len(value).to_bytes(8, "big"))
+            digest.update(value)
+    return "sha256:" + digest.hexdigest()
 
 
 def require(condition, location, message):
@@ -75,7 +99,7 @@ def check_template(registry, template):
 def load_master(kit):
     path = kit / "boilerplate.toml"
     r = read_toml(path)
-    require(r.get("schema") == 1, path, "unsupported schema")
+    require(r.get("schema") == 2, path, "unsupported schema")
     for key in ("features", "fields", "guards", "constraints", "documents"):
         require(isinstance(r.get(key), dict), path, f"missing table {key}")
     fields, features, guards = r["fields"], r["features"], r["guards"]
@@ -124,8 +148,8 @@ def valid_value(spec, value):
             SLUG.fullmatch(k) and v in spec["choices"] for k, v in value.items())
     if not clean_text(value):
         return False
-    if kind == "commit":
-        return COMMIT.fullmatch(value)
+    if kind == "fingerprint":
+        return FINGERPRINT.fullmatch(value)
     if kind == "slug":
         return SLUG.fullmatch(value)
     if kind == "enum":
@@ -151,6 +175,11 @@ def select(r, data, path):
             require(valid_value(spec, values[key]), path, f"invalid values.{key} ({spec['type']})")
     require(values.keys() <= r["fields"].keys(), path,
             f"unknown values {sorted(values.keys() - r['fields'].keys())}")
+    require(len(values["service_id"]) <= 31, path, "service_id exceeds 31 characters")
+    require(all(RELEASE.fullmatch(value) for value in values["target_releases"]),
+            path, "target_releases must name numbered RHEL, CentOS Stream or Fedora Server releases")
+    require(values["master_fingerprint"] == kit_fingerprint(KIT), path,
+            "master_fingerprint does not match the copied kit; review changes before updating provenance")
     if "broker_modes" in values:
         require(values["service_id"] in values["broker_modes"], path,
                 "values.broker_modes must include values.service_id")
@@ -203,8 +232,8 @@ def check_product(root, r, blocks, values, guards):
                       if i >= len(lines) or lines[i] != line), len(expected.splitlines()))
         raise ValueError(f"{profile}:{index + 1}: inconsistent with selected values or guards")
     decisions = root / "docs/DECISIONS.md"
-    require(re.search(r"(?<![0-9a-f])" + values["master_commit"] + r"(?![0-9a-f])",
-                      decisions.read_text(encoding="utf-8")), decisions, "missing values.master_commit")
+    require(re.search(r"(?<![0-9a-f])" + values["master_fingerprint"] + r"(?![0-9a-f])",
+                      decisions.read_text(encoding="utf-8")), decisions, "missing values.master_fingerprint")
     for file in [root / "README.md", root / "AGENTS.md", *(root / "docs").rglob("*.md")]:
         content = file.read_text(encoding="utf-8")
         require(not re.search(r"\{\{[a-z_]+\}\}|<!--\s*(if\s|end\s*-->)", content),
@@ -214,11 +243,15 @@ def check_product(root, r, blocks, values, guards):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--fingerprint", action="store_true", help="print copied-kit SHA-256 provenance")
     group.add_argument("--selections", type=Path, help="validate an interview TOML file")
     group.add_argument("--product", type=Path, help="validate selections and product documents")
     args = parser.parse_args()
     try:
         registry, blocks = load_master(KIT)
+        if args.fingerprint:
+            print(kit_fingerprint(KIT))
+            return
         path = args.product / "docs/selected.toml" if args.product else args.selections
         if path:
             values, guards = select(registry, read_toml(path), path)

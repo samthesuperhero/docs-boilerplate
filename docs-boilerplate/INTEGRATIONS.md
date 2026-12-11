@@ -12,7 +12,7 @@ In `docs/TELEGRAM-BOT.md` record the selected update-delivery method and allowed
 
 ## Telegram application identity
 
-In `docs/TELEGRAM-USER.md` document Telethon 1.x, application ID/hash and the operator-authorized interactive login sequence, including one-time code and second factor if requested. Provision a session once, store it as a protected credential, and enforce a single active client per session. Make repeat install and service restart reuse that session. Bound reconnect and flood waits, distinguish revoked authorization from transient transport failure, and surface an operator action to reauthorize. Never launch an interactive prompt from systemd.
+In `docs/TELEGRAM-USER.md` document the approved Telethon version (minimum in STACK.md), application ID/hash and the operator-authorized interactive login sequence, including one-time code and second factor if requested. Provision a session once, store it as a protected credential, and enforce a single active client per session. Make repeat install and service restart reuse that session. Bound reconnect and flood waits, distinguish revoked authorization from transient transport failure, and surface an operator action to reauthorize. Never launch an interactive prompt from systemd.
 
 ## Protected diagnostics
 

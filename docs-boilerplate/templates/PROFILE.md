@@ -1,3 +1,23 @@
+<!--
+Template placeholder glossary (applies to this source file).
+Each key below is a substitution token when enclosed in double opening/closing braces.
+Values come from docs/selected.toml [values]; no token is a literal deployment name.
+project_name: operator-selected human-readable product name.
+deliverable: confirmed description of the product being built.
+first_operation: first user operation with its observable success condition.
+service_id: operator-selected lowercase ASCII service slug, at most 31 characters;
+  the same value names the dedicated user/group, unit basename and deployment paths.
+process_layout: confirmed process/job arrangement within the single backend deployment.
+target_releases: nonempty list of explicit numbered supported RHEL, CentOS Stream or
+  Fedora Server releases, rendered as comma-and-space-separated values.
+selinux_mode: explicit operator choice active or disabled; never inferred.
+master_fingerprint: sha256-prefixed digest calculated from the copied kit by validate.py.
+broker_modes: conditional service-slug-to-mode mapping when RabbitMQ is selected;
+  sorted by service slug and rendered as name=mode entries separated by comma and space.
+The conditional markers below name registry guards; their bodies are included only
+when the named guard is active. Markers are removed by the rendering procedure.
+This glossary is a source comment and remains non-visible in rendered Markdown.
+-->
 # {{project_name}} deployment profile
 
 Deliverable: {{deliverable}}
@@ -5,6 +25,18 @@ First product operation: {{first_operation}}
 Backend unit: `{{service_id}}.service`
 Process layout: {{process_layout}}
 Supported RHEL-family releases: {{target_releases}}
+SELinux development policy: {{selinux_mode}}
+
+Kit fingerprint: {{master_fingerprint}}
+
+Install/update: root or sudo from the cloned repository root. Host helpers: root or sudo from its `scripts/` directory.
+Runtime identity: `{{service_id}}:{{service_id}}`, a dedicated non-login account created at install.
+The strict stack and operator approval for every dependency addition are mandatory; see `docs/STACK.md`.
+
+Mandatory development deliverables: `docs/DEVLOG.md`, `docs/DECISIONS.md`, `docs/DEVELOPMENT.md` and synchronized live product docs.
+Every authored non-HTML language requires thorough standard IDE-readable in-code documentation, including all internal and cross-module interfaces and parameters; follow `docs-boilerplate/DEVELOPMENT.md`.
+
+No line-length limits apply to coding, documentation, formatting, linting or tests. Long lines are acceptable; disable width-based rules and automatic hard wrapping.
 
 One backend deployment owns its virtual environment, systemd service, installation and updates.
 
@@ -33,7 +65,7 @@ One backend deployment owns its virtual environment, systemd service, installati
 | Telegram bot | Token-only HTTP Bot API |
 <!-- end -->
 <!-- if identity -->
-| Telegram user identity | Backend-owned Telethon 1.x session |
+| Telegram user identity | Backend-owned Telethon session with approved locked version |
 <!-- end -->
 <!-- if diagnostics -->
 | Deep diagnostics | Protected, time-limited diagnostic output |
@@ -67,4 +99,10 @@ Durable commands and events use correlated, idempotent delivery.
 <!-- end -->
 <!-- if rpc -->
 Bounded RPC uses a reply route, correlation identifier and caller deadline.
+<!-- end -->
+
+<!-- if host_checks -->
+## Host test package
+
+Run the selected product-specific host test package on EVERY install and update, including unchanged reruns. Display PASSED green, FAILED red and WARNING yellow; prompt the operator in the CLI for each warning decision. See `docs/HOST-TESTS.md`.
 <!-- end -->

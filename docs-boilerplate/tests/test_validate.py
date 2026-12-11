@@ -7,6 +7,10 @@ to prove that product validation rejects unfinished template substitution.
 """
 import copy
 import importlib.util
+import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -17,7 +21,10 @@ SPEC.loader.exec_module(v)
 
 
 class KitTests(unittest.TestCase):
+    """Exercise kit selection, profile rendering and product acceptance with isolated fixtures."""
+
     def setUp(self):
+        """Load the real registry and create a fresh minimal selection for each test."""
         self.registry, self.blocks = v.load_master(v.KIT)
         self.data = {
             "values": {
@@ -32,6 +39,11 @@ class KitTests(unittest.TestCase):
         }
 
     def render(self, root, data):
+        """Create fixture documents for a product variant.
+
+        :param root: Disposable output directory.
+        :param data: Complete interview selections.
+        :returns: Validated field values and active guard names."""
         values, guards = v.select(self.registry, data, "fixture")
         names = list(self.registry["core_documents"])
         names += [spec["path"] for spec in self.registry["documents"].values()
@@ -40,12 +52,14 @@ class KitTests(unittest.TestCase):
             file = root / name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text("Fixture document\n", encoding="utf-8")
+        shutil.copyfile(v.KIT / self.registry["agents_template"], root / "AGENTS.md")
         (root / "docs/DECISIONS.md").write_text(values["master_fingerprint"], encoding="utf-8")
         (root / self.registry["profile_output"]).write_text(
             v.profile_text(self.blocks, values, guards), encoding="utf-8")
         return values, guards
 
     def test_selected_profiles(self):
+        """Verify required and inactive documents for representative independent feature selections."""
         variants = [self.data]
         browser = copy.deepcopy(self.data)
         browser["features"].update(postgres=True, frontend=True, http_listener=True)
@@ -71,6 +85,7 @@ class KitTests(unittest.TestCase):
                 self.assertEqual((root / "docs/RABBITMQ.md").exists(), data["features"]["rabbitmq"])
 
     def test_invalid_selections(self):
+        """Reject unsupported targets, identities, dependencies and provenance."""
         missing = copy.deepcopy(self.data)
         del missing["values"]["service_id"]
         dependency = copy.deepcopy(self.data)
@@ -90,6 +105,7 @@ class KitTests(unittest.TestCase):
                 v.select(self.registry, data, "fixture")
 
     def test_invalid_product_documents(self):
+        """Reject stale profiles, unresolved template syntax and inconsistent product inventory."""
         for kind in ("inactive_row", "placeholder", "inactive_document", "missing_stack", "provenance"):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
@@ -107,6 +123,20 @@ class KitTests(unittest.TestCase):
                     (root / "docs/DECISIONS.md").write_text("Missing provenance", encoding="utf-8")
                 with self.assertRaises(ValueError):
                     v.check_product(root, self.registry, self.blocks, values, guards)
+
+    def test_agent_rules_and_local_additions(self):
+        """Allow site-specific instructions after the baseline and reject a missing mandatory rule."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            values, guards = self.render(root, self.data)
+            agents = root / "AGENTS.md"
+            baseline = agents.read_text(encoding="utf-8")
+            local = "\n## Project commands\n\nRun the worker tests before deployment.\n"
+            agents.write_bytes((baseline + local).replace("\n", "\r\n").encode("utf-8"))
+            v.check_product(root, self.registry, self.blocks, values, guards)
+            agents.write_text("\n".join(line for line in baseline.splitlines() if "Long lines are acceptable." not in line) + local, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "complete agent instructions"):
+                v.check_product(root, self.registry, self.blocks, values, guards)
 
     def test_required_development_deliverables(self):
         """Reject missing or empty development records for every product profile.
@@ -127,7 +157,39 @@ class KitTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "missing or empty"):
                         v.check_product(root, self.registry, self.blocks, values, guards)
 
+    def test_release_minimums_without_ceilings(self):
+        """Reject releases below each documented baseline and permit higher numbered targets."""
+        for distro, floor in self.registry["fields"]["target_releases"]["minimum_major"].items():
+            with self.subTest(distro=distro):
+                self.data["values"]["target_releases"] = [f"{distro} {floor - 1}.99"]
+                with self.assertRaisesRegex(ValueError, "unsupported target release"):
+                    v.select(self.registry, self.data, "fixture")
+                self.data["values"]["target_releases"] = [f"{distro} {floor + 10}"]
+                v.select(self.registry, self.data, "fixture")
+
+    def test_product_cli_after_copy(self):
+        """Exercise a copied kit through the operator-facing CLI and detect drift in that copy."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            kit = shutil.copytree(v.KIT, root / "docs-boilerplate")
+            script = kit / "validate.py"
+            cli = [sys.executable, "-B", str(script)]
+            values = self.data["values"]
+            values["master_fingerprint"] = subprocess.check_output([*cli, "--fingerprint"], text=True, cwd=root).strip()
+            self.render(root, self.data)
+            self.assertTrue((root / "docs/PROFILE.md").read_text(encoding="utf-8").startswith("# Example deployment profile"))
+            selection = root / "docs/selected.toml"
+            selection.write_text("[values]\n" + "\n".join(f"{key} = {json.dumps(val)}" for key, val in values.items())
+                                 + "\n[features]\n" + "\n".join(f"{key} = false" for key in self.data["features"]), encoding="utf-8")
+            for args in (["--selections", str(selection)], ["--product", "."]):
+                subprocess.run([*cli, *args], cwd=root, check=True, capture_output=True)
+            (kit / "STACK.md").write_text("Changed after selection", encoding="utf-8")
+            result = subprocess.run([sys.executable, "-B", str(v.KIT / "validate.py"), "--product", str(root)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("mismatched product kit", result.stderr)
+
     def test_fingerprint_copy_and_changes(self):
+        """Verify EOL and cache independence while detecting path and content changes."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             file = root / "README.md"

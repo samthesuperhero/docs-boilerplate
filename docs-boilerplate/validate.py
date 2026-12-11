@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import re
-import sys
 import tomllib
 from pathlib import Path
 
@@ -11,12 +10,17 @@ SLOT = re.compile(r"\{\{([a-z_]+)\}\}")
 IF = re.compile(r"<!-- if ([a-z_]+) -->")
 SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 FINGERPRINT = re.compile(r"sha256:[0-9a-f]{64}")
-RELEASE = re.compile(r"(?:RHEL|CentOS Stream|Fedora Server) [0-9]+(?:\.[0-9]+)*")
+RELEASE = re.compile(r"([A-Za-z ]+) ([1-9][0-9]*)(?:\.[0-9]+)*")
 TYPES = {"text", "slug", "fingerprint", "text_list", "enum", "service_modes"}
 
 
 def kit_fingerprint(kit):
-    """Hash copied kit paths/content, independent of checkout and text EOLs."""
+    """Identify the copied snapshot independent of checkout path and text EOLs.
+
+    :param kit: Root of the copied kit.
+    :returns: SHA-256 digest prefixed with its algorithm name.
+    :raises ValueError: If a kit entry is a symbolic link.
+    """
     digest = hashlib.sha256()
     for file in sorted(kit.rglob("*"), key=lambda p: p.relative_to(kit).as_posix()):
         relative = file.relative_to(kit)
@@ -38,11 +42,23 @@ def kit_fingerprint(kit):
 
 
 def require(condition, location, message):
+    """Raise a located validation error when a contract fails.
+
+    :param condition: Predicate that must hold.
+    :param location: File, line or registry key to show the operator.
+    :param message: Explanation of the failed contract.
+    :raises ValueError: If the condition is false."""
     if not condition:
         raise ValueError(f"{location}: {message}")
 
 
 def read_toml(path):
+    """Read a UTF-8 TOML document.
+
+    :param path: Input file.
+    :returns: Parsed tables.
+    :raises ValueError: If TOML syntax is invalid.
+    :raises OSError: If the file cannot be read."""
     try:
         with path.open("rb") as stream:
             return tomllib.load(stream)
@@ -51,6 +67,12 @@ def read_toml(path):
 
 
 def safe_path(value, key):
+    """Validate a kit-relative output path.
+
+    :param value: Candidate registry path.
+    :param key: Registry entry to identify in errors.
+    :returns: The original validated path.
+    :raises ValueError: For absolute paths, traversal or empty components."""
     require(isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_./-]+", value)
             and all(part not in {"", ".", ".."} for part in value.split("/")),
             key, "expected a relative file path")
@@ -58,16 +80,30 @@ def safe_path(value, key):
 
 
 def strings(value):
+    """Check a TOML array before using it as a list of names.
+
+    :param value: Parsed TOML value.
+    :returns: True for a list containing only strings, including an empty list."""
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
 def check_template(registry, template):
+    """Compile profile text into guarded lines.
+
+    :param registry: Field and guard definitions from the kit.
+    :param template: UTF-8 source with its local glossary.
+    :returns: Ordered pairs of optional guard name and source line.
+    :raises ValueError: For invalid fields, missing glossary entries or inconsistent guard scopes."""
     blocks = []
     guard = None
     used = set()
     fields = registry["fields"]
     guards = registry["guards"]
-    for number, line in enumerate(template.splitlines(), 1):
+    header, marker, body = template.partition("\n-->\n")
+    require(header.startswith("<!--\n") and marker, registry["profile_template"], "missing opening template glossary")
+    for field in SLOT.findall(body):
+        require(re.search(rf"^{field}: \S", header, re.MULTILINE), registry["profile_template"], f"missing glossary entry for {field}")
+    for number, line in enumerate(body.splitlines(), header.count("\n") + 3):
         where = f"{registry['profile_template']}:{number}"
         opening = IF.fullmatch(line)
         if opening:
@@ -97,12 +133,20 @@ def check_template(registry, template):
 
 
 def load_master(kit):
+    """Load and cross-check the kit registry and its profile template.
+
+    :param kit: Directory containing boilerplate.toml.
+    :returns: Registry and compiled profile lines.
+    :raises ValueError: For unsupported schema or inconsistent definitions."""
     path = kit / "boilerplate.toml"
     r = read_toml(path)
     require(r.get("schema") == 2, path, "unsupported schema")
     for key in ("features", "fields", "guards", "constraints", "documents"):
         require(isinstance(r.get(key), dict), path, f"missing table {key}")
     fields, features, guards = r["fields"], r["features"], r["guards"]
+    floors = fields.get("target_releases", {}).get("minimum_major")
+    require(isinstance(floors, dict) and set(floors) == {"RHEL", "CentOS Stream", "Fedora Server"}
+            and all(type(major) is int and major > 0 for major in floors.values()), path, "invalid host release floors")
     require(not fields.keys() & features.keys(), path, "overlapping feature and field names")
     for key, spec in fields.items():
         require(spec["type"] in TYPES, key, "unknown field type")
@@ -122,6 +166,8 @@ def load_master(kit):
     require(r["constraints"].keys() <= guards.keys(), path, "unknown constraint guard")
     for key, deps in [*dependencies.items(), *r["constraints"].items()]:
         require(strings(deps) and set(deps) <= features.keys(), key, "unknown feature dependency")
+    agents = kit / safe_path(r["agents_template"], "agents_template")
+    require(agents.is_file() and agents.read_text(encoding="utf-8").strip(), agents, "missing or empty agent instructions template")
     safe_path(r["profile_template"], "profile_template")
     files = [safe_path(r["profile_output"], "profile_output")]
     require(strings(r["core_documents"]), path, "invalid core_documents")
@@ -135,11 +181,20 @@ def load_master(kit):
 
 
 def clean_text(value):
+    """Check a scalar before inserting it into the profile.
+
+    :param value: Untrusted selection value.
+    :returns: True for nonempty printable text without template openers or surrounding whitespace."""
     return isinstance(value, str) and bool(value.strip()) and value == value.strip() and (
         all(c.isprintable() for c in value) and "{{" not in value and "<!--" not in value)
 
 
 def valid_value(spec, value):
+    """Check one selection against its registry type.
+
+    :param spec: Field definition including any allowed choices.
+    :param value: Parsed operator selection.
+    :returns: A truthy result if the value has the required form."""
     kind = spec["type"]
     if kind == "text_list":
         return isinstance(value, list) and bool(value) and all(clean_text(v) for v in value)
@@ -158,6 +213,13 @@ def valid_value(spec, value):
 
 
 def select(r, data, path):
+    """Validate a complete interview against the executing copy of the kit.
+
+    :param r: Loaded registry.
+    :param data: Parsed selection tables.
+    :param path: Selection filename for diagnostics.
+    :returns: Validated values and active guard names.
+    :raises ValueError: For invalid choices, dependencies, releases or kit identity."""
     require(set(data) == {"features", "values"}, path, "expected [features] and [values]")
     features, values = data["features"], data["values"]
     require(isinstance(features, dict) and isinstance(values, dict), path, "expected tables")
@@ -176,8 +238,11 @@ def select(r, data, path):
     require(values.keys() <= r["fields"].keys(), path,
             f"unknown values {sorted(values.keys() - r['fields'].keys())}")
     require(len(values["service_id"]) <= 31, path, "service_id exceeds 31 characters")
-    require(all(RELEASE.fullmatch(value) for value in values["target_releases"]),
-            path, "target_releases must name numbered RHEL, CentOS Stream or Fedora Server releases")
+    floors = r["fields"]["target_releases"]["minimum_major"]
+    for release in values["target_releases"]:
+        match = RELEASE.fullmatch(release)
+        require(match and match[1] in floors and int(match[2]) >= floors[match[1]], path,
+                f"unsupported target release {release!r}; minimum major versions: {floors}")
     require(values["master_fingerprint"] == kit_fingerprint(KIT), path,
             "master_fingerprint does not match the copied kit; review changes before updating provenance")
     if "broker_modes" in values:
@@ -201,6 +266,10 @@ def select(r, data, path):
 
 
 def format_value(value):
+    """Format a validated field for insertion into a profile.
+
+    :param value: Scalar text, ordered list or service-mode mapping.
+    :returns: Text with stable ordering for mapping entries."""
     if isinstance(value, list):
         return ", ".join(value)
     if isinstance(value, dict):
@@ -209,11 +278,25 @@ def format_value(value):
 
 
 def profile_text(blocks, values, guards):
+    """Render the canonical product profile.
+
+    :param blocks: Compiled template lines.
+    :param values: Validated selection values.
+    :param guards: Names of active guards.
+    :returns: Profile text with substitutions applied and outer whitespace removed."""
     return "\n".join(SLOT.sub(lambda m: format_value(values[m[1]]), line)
                      for guard, line in blocks if guard is None or guard in guards).strip()
 
 
 def check_product(root, r, blocks, values, guards):
+    """Check required product documents against a validated selection.
+
+    :param root: Product checkout.
+    :param r: Kit registry.
+    :param blocks: Compiled profile lines.
+    :param values: Validated selection values.
+    :param guards: Active document and profile guards.
+    :raises ValueError: For missing, stale or inconsistent generated documentation."""
     required = [*r["core_documents"], r["profile_output"]]
     for spec in r["documents"].values():
         if spec["guard"] in guards:
@@ -223,6 +306,11 @@ def check_product(root, r, blocks, values, guards):
     for name in required:
         file = root / name
         require(file.is_file() and file.read_text(encoding="utf-8").strip(), file, "missing or empty")
+    agents = root / "AGENTS.md"
+    baseline = (KIT / r["agents_template"]).read_text(encoding="utf-8").rstrip("\n").splitlines()
+    actual_lines = agents.read_text(encoding="utf-8").splitlines()
+    require(actual_lines[:len(baseline)] == baseline, agents,
+            "copy the complete agent instructions template before project-specific rules")
     profile = root / r["profile_output"]
     expected = profile_text(blocks, values, guards)
     actual = profile.read_text(encoding="utf-8").strip()
@@ -241,6 +329,7 @@ def check_product(root, r, blocks, values, guards):
 
 
 def main():
+    """Validate the kit or the selected CLI input. Print results to stdout and return a nonzero process status for invalid input."""
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--fingerprint", action="store_true", help="print copied-kit SHA-256 provenance")
@@ -256,6 +345,9 @@ def main():
         if path:
             values, guards = select(registry, read_toml(path), path)
             if args.product:
+                product_kit = args.product / "docs-boilerplate"
+                require(product_kit.is_dir() and kit_fingerprint(product_kit) == values["master_fingerprint"],
+                        product_kit, "missing or mismatched product kit copy")
                 check_product(args.product, registry, blocks, values, guards)
     except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
         parser.exit(1, f"Validation failed: {exc}\n")

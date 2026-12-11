@@ -28,7 +28,7 @@ Every product MUST implement this base table. Create persistent base directories
 | Path/resource | Owner and mode | Required deployment action |
 | --- | --- | --- |
 | `<checkout>/install`, `<checkout>/update` | Checkout owner; executable 0755, Git 100755 | Reviewed root-level entry points; invoke from checkout root as root/sudo. Never used as service working directory. |
-| `<checkout>/scripts/`, `<checkout>/config.example.ini`, `<checkout>/migrations/config/`, `<checkout>/deploy/`, `<checkout>/requirements-runtime.lock`, `<checkout>/requirements-build.lock`, `<checkout>/requirements-test.lock` | Checkout owner; dirs 0755, files 0644 | Develop lifecycle implementations, secret-free examples, versioned config migrations, unit templates and approved dependency locks. Use these canonical lock filenames in the generated product; keep an empty test lock if no third-party test tooling is needed. |
+| `<checkout>/scripts/`, `<checkout>/config.example.ini`, `<checkout>/migrations/config/`, `<checkout>/deploy/`, `<checkout>/requirements-runtime.lock`, `<checkout>/requirements-build.lock`, `<checkout>/requirements-test.lock` | Checkout owner; dirs 0755, files 0644 | Develop lifecycle implementations, secret-free examples, versioned config migrations, unit templates and approved dependency locks. Use these canonical lock filenames in the generated product; lock the approved development test tools even when the optional on-host package is disabled. |
 | `<service>` user/group | System account, no login/sudo | Install creates and records ownership; reruns verify and preserve UID/GID. |
 | `/opt/<service>/`, `/opt/<service>/releases/` | root:root 0755 | Immutable release parent; service cannot write. |
 | `/opt/<service>/releases/<revision>/` | root:root dirs 0755; data/code 0644, executables 0755 | Installed package, `venv/`, approved dependency inventory, revision metadata; stage before activation. One active venv; inactive previous/candidate venvs exist only for safe activation/recovery. |
@@ -47,13 +47,13 @@ Every product MUST implement this base table. Create persistent base directories
 
 ## Optional: only for the selected option
 
-An unselected option creates no files/resources from its table. Once selected, its listed actions become mandatory and share the lifecycle idempotency, migration and recovery contracts. Record every additional output explicitly; do not create undeclared optional resources. Select implementation options (cache, helpers, private CA, TLS ownership, tmpfiles, firewall exposure) in the product decision log when relevant; registry feature flags remain the authority for registered capabilities.
+Create shared resources once if any selected option needs them. Omit resources used exclusively by unselected options. Once selected, its listed actions become mandatory and share the lifecycle idempotency, migration and recovery contracts. Record every additional output explicitly; do not create undeclared optional resources. Select implementation options (cache, helpers, private CA, TLS ownership, tmpfiles, firewall exposure) in the product decision log when relevant; registry feature flags remain the authority for registered capabilities.
 
 ### Runtime secrets: any selected feature needing credentials
 
 | Path/resource | Owner and mode | Deployment action |
 | --- | --- | --- |
-| `/etc/<service>/secrets/`, `/etc/<service>/secrets/<purpose>.secret` | root:<service> directory 0750, files 0640 | Create only needed runtime credentials; preserve existing bytes on rerun. PostgreSQL: `postgres-runtime-password.secret`; messaging: `rabbitmq-password.secret`; bot: `telegram-bot-token.secret`; Telegram identity: `telegram-api-hash.secret`; inference: `inference-api-key.secret`; browser sessions: `session-signing-key.secret`, when the chosen auth design uses it. Enumerate any additional required credential. |
+| `/etc/<service>/secrets/`, `/etc/<service>/secrets/<purpose>.secret` | root:<service> directory 0750, files 0640 | Create only needed runtime credentials; preserve existing bytes on rerun. PostgreSQL: `postgres-runtime-password.secret`; messaging: `rabbitmq-password.secret`; bot: `telegram-bot-token.secret`; Telegram identity: `telegram-api-hash.secret`; inference: one credential file per configured local model and purpose, e.g. `inference-draft-api-key.secret` and `inference-review-api-key.secret`; browser sessions: `session-signing-key.secret`, when the chosen auth design uses it. Enumerate any additional required credential. |
 
 ### PostgreSQL (`features.postgres`)
 
@@ -73,7 +73,7 @@ An unselected option creates no files/resources from its table. Once selected, i
 
 | Path/resource | Owner and mode | Deployment action |
 | --- | --- | --- |
-| `/var/www/<service>/`, `/var/www/<service>/releases/`, `/var/www/<service>/releases/<revision>/` | root:root directories 0755, asset files 0644 | Publish and verify public assets only. Apply SELinux labels only in active mode. |
+| `/var/www/<service>/`, `/var/www/<service>/releases/`, `/var/www/<service>/releases/<revision>/` | root:root directories 0755, asset files 0644 | Publish public assets with per-file validators stable for unchanged content. Verify conditional GETs through nginx after release switches. Apply SELinux labels only in active mode. |
 | `/var/www/<service>/current` | root-managed symlink | Atomically select the verified asset release; retain assets needed by existing clients and recovery. |
 
 ### nginx reverse proxy / HTTPS (browser frontend or approved API proxy)

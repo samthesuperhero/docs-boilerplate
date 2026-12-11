@@ -63,8 +63,6 @@ Use the approved language tooling to check missing/malformed documentation and s
 
 Before reporting completion, verify required documents exist and are substantive, all development actions/decisions have been recorded, live docs reflect implemented behavior, and all authored non-HTML code meets the documentation contract. Missing records or documentation are unfinished work, even when runtime tests pass. The kit validator checks required document presence and nonempty content; the AI agent remains responsible for checking completeness, correctness and IDE readability.
 
-## Required instruction in generated root AGENTS.md
+## Root agent instructions
 
-Include this rule (or wording with identical obligations):
-
-> Every AI coding agent MUST maintain docs/DEVLOG.md, docs/DECISIONS.md and current live project docs as deliverables throughout development. Record actual decisions, actions, verification results and unresolved work before each handoff. Follow docs-boilerplate/DEVELOPMENT.md: thoroughly document every developer-facing construct in all authored languages except HTML, including internal code and all parameters/interfaces, using the language's standard IDE-readable docstring or documentation-comment format. Keep code and documentation synchronized. Work is incomplete until these records and in-code documentation are complete and verified. Define every placeholder at the top of each file using it. NEVER impose line-length limits in coding, documentation, formatting, linting or testing: long lines are acceptable; disable width-based rules and automatic hard wrapping.
+The [standalone instructions template](templates/AGENTS.md) supplies the mandatory text for every product. Copy it to the product root during initialization. Append project-specific commands and rules below it. On a reviewed kit upgrade, refresh the template portion, preserve local additions and check them for conflicts before validating the product.

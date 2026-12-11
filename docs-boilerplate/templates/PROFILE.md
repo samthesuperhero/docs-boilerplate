@@ -16,7 +16,7 @@ broker_modes: conditional service-slug-to-mode mapping when RabbitMQ is selected
   sorted by service slug and rendered as name=mode entries separated by comma and space.
 The conditional markers below name registry guards; their bodies are included only
 when the named guard is active. Markers are removed by the rendering procedure.
-This glossary is a source comment and remains non-visible in rendered Markdown.
+Omit this source glossary from the generated product profile.
 -->
 # {{project_name}} deployment profile
 
@@ -38,7 +38,7 @@ Every authored non-HTML language requires thorough standard IDE-readable in-code
 
 No line-length limits apply to coding, documentation, formatting, linting or tests. Long lines are acceptable; disable width-based rules and automatic hard wrapping.
 
-One backend deployment owns its virtual environment, systemd service, installation and updates.
+Install and update must be idempotent. Initialize selected resources on install and complete required config and database migrations before activating dependent code on update. One backend deployment owns the active virtual environment and runs its systemd service as the project account.
 
 | Interface | Ownership |
 | --- | --- |
@@ -56,10 +56,10 @@ One backend deployment owns its virtual environment, systemd service, installati
 | PostgreSQL | Backend asyncpg pool and versioned SQL migrations |
 <!-- end -->
 <!-- if browser -->
-| Browser assets | Backend release published for nginx |
+| Browser assets | nginx revalidates every requested cached asset on each load and transfers bodies for new or changed files |
 <!-- end -->
 <!-- if ai -->
-| Model inference | External provider via backend HTTP client |
+| Model inference | Multiple simultaneous models via backend HTTP client, each with its own provider or aggregator and credential reference |
 <!-- end -->
 <!-- if bot -->
 | Telegram bot | Token-only HTTP Bot API |
@@ -70,6 +70,7 @@ One backend deployment owns its virtual environment, systemd service, installati
 <!-- if diagnostics -->
 | Deep diagnostics | Protected, time-limited diagnostic output |
 <!-- end -->
+
 <!-- if webhook -->
 Telegram updates enter through a protected backend webhook.
 <!-- end -->

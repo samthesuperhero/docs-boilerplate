@@ -1,12 +1,13 @@
 # Schema and design-time choices only. Suggestions require a human answer.
 schema = 2
+agents_template = "templates/AGENTS.md"
 profile_template = "templates/PROFILE.md"
 profile_output = "docs/PROFILE.md"
 core_documents = ["README.md", "AGENTS.md", "docs/ARCHITECTURE.md", "docs/DECISIONS.md", "docs/OPERATIONS.md", "docs/STACK.md", "docs/DEVLOG.md", "docs/DEVELOPMENT.md"]
 
 [topology]
 backend_deployables = 1
-backend_virtualenvs = 1
+backend_virtualenvs = 1 # Active release only. Previous and staged releases retain isolated environments.
 service_manager = "systemd"
 host_family = "RHEL"
 http_owner = "backend"
@@ -41,6 +42,7 @@ choices = ["active", "disabled"]
 
 [fields.target_releases]
 type = "text_list"
+minimum_major = { RHEL = 10, "CentOS Stream" = 10, "Fedora Server" = 44 }
 
 [fields.master_fingerprint]
 type = "fingerprint"

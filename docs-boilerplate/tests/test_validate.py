@@ -144,7 +144,7 @@ class KitTests(unittest.TestCase):
         Exercise the required-document gate with an otherwise valid minimal
         product. Content quality and IDE readability require separate review.
         """
-        for name in ("docs/DEVLOG.md", "docs/DECISIONS.md", "docs/DEVELOPMENT.md"):
+        for name in ("docs/DEVLOG.md", "docs/DECISIONS.md", "docs/DEVELOPMENT.md", "docs/UNINSTALL.md"):
             self.assertIn(name, self.registry["core_documents"])
             for state in ("missing", "empty"):
                 with self.subTest(document=name, state=state), tempfile.TemporaryDirectory() as tmp:

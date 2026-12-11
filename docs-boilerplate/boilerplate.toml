@@ -3,7 +3,7 @@ schema = 2
 agents_template = "templates/AGENTS.md"
 profile_template = "templates/PROFILE.md"
 profile_output = "docs/PROFILE.md"
-core_documents = ["README.md", "AGENTS.md", "docs/ARCHITECTURE.md", "docs/DECISIONS.md", "docs/OPERATIONS.md", "docs/STACK.md", "docs/DEVLOG.md", "docs/DEVELOPMENT.md"]
+core_documents = ["README.md", "AGENTS.md", "docs/ARCHITECTURE.md", "docs/DECISIONS.md", "docs/OPERATIONS.md", "docs/STACK.md", "docs/DEVLOG.md", "docs/DEVELOPMENT.md", "docs/UNINSTALL.md"]
 
 [topology]
 backend_deployables = 1

@@ -9,6 +9,7 @@ These rules are MUST requirements for every AI coding agent developing or mainta
 | `docs/DEVLOG.md` | Chronological development log of decisions made and actions actually taken, with outcomes and verification. Create before implementation and update during each work session, at meaningful milestones and before every handoff/completion. |
 | `docs/DECISIONS.md` | Durable decision records: stable ID, date, status, context/problem, considered alternatives, chosen approach, concise rationale, consequences, operator approval where required, verification and superseded decision links. Record decisions before relying on them; pending decisions remain explicitly pending. |
 | `docs/DEVELOPMENT.md` | Current developer guide: repository/module map, development and validation commands, supported editor/IDE configuration, language-by-language documentation standards, checker coverage and known limitations, and links to the log and decision records. |
+| `docs/UNINSTALL.md` | Maintain the full manual root-command sequence and absence checks from [the uninstall guide](UNINSTALL.md) with every deployment change. |
 | Existing live docs | Update README, architecture, operations, stack, profile/selections and selected interface docs whenever their described behavior, commands, dependencies, contracts or deployment requirements change. History in the dev log does not replace these current-state documents. |
 | Root `AGENTS.md` | Direct all future AI agents to read and maintain these deliverables and follow this guide's in-code documentation requirements. |
 

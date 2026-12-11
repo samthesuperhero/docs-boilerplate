@@ -9,6 +9,7 @@ Angle brackets denote placeholders, never literal directory/file names. Expand t
 | Placeholder | Exact meaning and source |
 | --- | --- |
 | `{{field}}` | Generic explanatory notation: replace `field` with a registry key and substitute its typed selected value. It is not a deployment path or a literal field named `field`; the real profile keys are defined at the top of templates/PROFILE.md. |
+| `X-Y-Z` in a retirement filename | Incoming VERSION's numeric major, minor and patch separated by hyphens, e.g. `2-4-1`. |
 | `<checkout>` | Absolute physical path to the cloned **product repository on the deployment host**, containing root `install` and `update` scripts and `scripts/`. Chosen by the operator when cloning, e.g. `/srv/checkouts/order-worker`. It is neither the original docs-boilerplate clone on the dev machine nor the deployed `/opt/<service>/current` release. Validate its owner and working directory under the lifecycle contract. |
 | `<service>` | Operator-selected `values.service_id`, used consistently for user, group, unit and path names. Lowercase ASCII slug, at most 31 characters, validated against the host's naming rules; e.g. `order-worker`. |
 | `<revision>` | Full immutable product Git commit ID whose artifacts are being deployed, obtained from the verified checkout. Never a shortened hash, branch name or kit fingerprint. |
@@ -39,7 +40,7 @@ Every product MUST implement this base table. Create persistent base directories
 | `/run/<service>/` | `<service>:<service>` 0750 | Unit `RuntimeDirectory` creates it on start; ephemeral sockets/PIDs must be individually listed. |
 | `/var/lib/<service>-lifecycle/` | root:root 0700 | Journal/metadata kept separate from service-writable state. |
 | `/var/lib/<service>-lifecycle/state.json` | root:root 0600 | Pending/completed phases, revision and hashes, owed restarts; no credential values. |
-| `/var/lib/<service>-lifecycle/backups/<run>/` | root:root dirs 0700, files 0600 | Byte-exact config backups and manifest recording original owner/mode (plus context only in active SELinux mode). Secret-bearing backups are segregated here with explicit retention; no ordinary backup export. |
+| `/var/lib/<service>-lifecycle/backups/<run>/` | root:root dirs 0700, files 0600 | Byte-exact config backups and manifest recording original owner/mode (plus context only in active SELinux mode). Inventory retired files with the suffix `.removed-in-v-X-Y-Z.backup`, their original paths and recovery metadata per [lifecycle](LIFECYCLE.md). Secret-bearing backups are segregated here with explicit retention; no ordinary backup export. |
 | `/var/lib/<service>-lifecycle/staging/<run>/` | root:root 0700 | Validated candidates (plus nginx staging tree when selected); cleanup only completed/abandoned runs with no recovery dependency. Final replacement candidates are on the target file's filesystem. |
 | `/run/lock/<service>-lifecycle.lock` | root:root 0600 | Shared install/update/mutating-helper lock; parent is trusted root-owned directory. No secrets. |
 | `/etc/systemd/system/<service>.service` | root:root 0644 | `User=<service>`, `Group=<service>`, absolute venv executable, working directory under `/opt/<service>/current`, config check, bounded stop/restart and least privilege. Extra units/drop-ins must be explicitly listed. |
@@ -134,6 +135,8 @@ Create shared resources once if any selected option needs them. Omit resources u
 | Path/resource | Owner and mode | Deployment action |
 | --- | --- | --- |
 | Declared firewalld rules, ports, zones and optional service definitions | Root-managed host policy | Record exact rules and any definition-file paths, reconcile only owned rules and preserve unrelated policy. This option is independent of SELinux mode. |
+
+Write and maintain a corresponding manual removal step and absence check in product `docs/UNINSTALL.md` for every owned inventory entry, including backups from earlier releases and options. Follow the [uninstall guide](UNINSTALL.md).
 
 ## Secret file contract
 

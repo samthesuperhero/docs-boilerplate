@@ -33,7 +33,7 @@ Install/update: root or sudo from the cloned repository root. Host helpers: root
 Runtime identity: `{{service_id}}:{{service_id}}`, a dedicated non-login account created at install.
 The strict stack and operator approval for every dependency addition are mandatory; see `docs/STACK.md`.
 
-Mandatory development deliverables: `docs/DEVLOG.md`, `docs/DECISIONS.md`, `docs/DEVELOPMENT.md` and synchronized live product docs.
+Mandatory development deliverables: `docs/DEVLOG.md`, `docs/DECISIONS.md`, `docs/DEVELOPMENT.md`, `docs/UNINSTALL.md` and synchronized live product docs.
 Every authored non-HTML language requires thorough standard IDE-readable in-code documentation, including all internal and cross-module interfaces and parameters; follow `docs-boilerplate/DEVELOPMENT.md`.
 
 No line-length limits apply to coding, documentation, formatting, linting or tests. Long lines are acceptable; disable width-based rules and automatic hard wrapping.

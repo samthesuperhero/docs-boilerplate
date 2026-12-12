@@ -1,5 +1,13 @@
 # Schema and design-time choices only. Suggestions require a human answer.
 schema = 2
+# Required even for minimal products: the complete copied kit supports later feature changes.
+kit_files = [
+    ".gitattributes", "README.md", "SELECTION.md", "ACCEPTANCE.md", "BACKEND.md", "DATABASE.md",
+    "DEPLOYMENT.md", "DEVELOPMENT.md", "FRONTEND.md", "HOST-TESTS.md", "INTEGRATIONS.md",
+    "LIFECYCLE.md", "NETWORK.md", "RABBITMQ.md", "STACK.md", "UNINSTALL.md",
+    "validate.py", "tests/test_validate.py",
+]
+# The two template paths below are checked separately.
 agents_template = "templates/AGENTS.md"
 profile_template = "templates/PROFILE.md"
 profile_output = "docs/PROFILE.md"

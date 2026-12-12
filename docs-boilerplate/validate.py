@@ -143,6 +143,10 @@ def load_master(kit):
     require(r.get("schema") == 2, path, "unsupported schema")
     for key in ("features", "fields", "guards", "constraints", "documents"):
         require(isinstance(r.get(key), dict), path, f"missing table {key}")
+    require(strings(r.get("kit_files")) and r["kit_files"], path, "missing copied-kit file inventory")
+    for name in r["kit_files"]:
+        entry = kit / safe_path(name, "kit_files")
+        require(entry.is_file(), entry, "incomplete kit copy: restore this file from the same kit revision")
     fields, features, guards = r["fields"], r["features"], r["guards"]
     floors = fields.get("target_releases", {}).get("minimum_major")
     require(isinstance(floors, dict) and set(floors) == {"RHEL", "CentOS Stream", "Fedora Server"}
@@ -238,6 +242,7 @@ def select(r, data, path):
     require(values.keys() <= r["fields"].keys(), path,
             f"unknown values {sorted(values.keys() - r['fields'].keys())}")
     require(len(values["service_id"]) <= 31, path, "service_id exceeds 31 characters")
+    require(values["service_id"] != "root", path, "service_id must name a dedicated non-root account")
     floors = r["fields"]["target_releases"]["minimum_major"]
     for release in values["target_releases"]:
         match = RELEASE.fullmatch(release)
@@ -330,6 +335,8 @@ def check_product(root, r, blocks, values, guards):
     actual_lines = agents.read_text(encoding="utf-8").splitlines()
     require(actual_lines[:len(baseline)] == baseline, agents,
             "copy the complete agent instructions template before project-specific rules")
+    require("\n".join(baseline) not in "\n".join(actual_lines[len(baseline):]), agents,
+            "duplicate agent instructions template: keep one copy before local instructions")
     profile = root / r["profile_output"]
     expected = profile_text(blocks, values, guards)
     actual = profile.read_text(encoding="utf-8").strip()

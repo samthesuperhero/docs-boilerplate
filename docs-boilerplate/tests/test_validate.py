@@ -127,6 +127,24 @@ class KitTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     v.check_product(root, self.registry, self.blocks, values, guards)
 
+    def test_fresh_copy_requires_all_guides(self):
+        """Reject incomplete copies before recording a new product fingerprint."""
+        with tempfile.TemporaryDirectory() as tmp:
+            copied = shutil.copytree(v.KIT, Path(tmp) / "docs-boilerplate")
+            for name in (".gitattributes", "INTEGRATIONS.md"):
+                with self.subTest(name=name):
+                    path = copied / name
+                    path.unlink()
+                    with self.assertRaisesRegex(ValueError, "incomplete kit copy"):
+                        v.load_master(copied)
+                    shutil.copyfile(v.KIT / name, path)
+
+    def test_reserved_runtime_identity(self):
+        """A valid slug must still be suitable for a dedicated non-root service."""
+        self.data["values"]["service_id"] = "root"
+        with self.assertRaisesRegex(ValueError, "non-root account"):
+            v.select(self.registry, self.data, "fixture")
+
     def test_agent_rules_and_local_additions(self):
         """Allow site-specific instructions after the baseline and reject a missing mandatory rule."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -137,6 +155,9 @@ class KitTests(unittest.TestCase):
             local = "\n## Project commands\n\nRun the worker tests before deployment.\n"
             agents.write_bytes((baseline + local).replace("\n", "\r\n").encode("utf-8"))
             v.check_product(root, self.registry, self.blocks, values, guards)
+            agents.write_text(baseline + local + baseline, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate agent instructions"):
+                v.check_product(root, self.registry, self.blocks, values, guards)
             agents.write_text("\n".join(line for line in baseline.splitlines() if "Long lines are acceptable." not in line) + local, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "complete agent instructions"):
                 v.check_product(root, self.registry, self.blocks, values, guards)

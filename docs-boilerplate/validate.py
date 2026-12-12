@@ -288,6 +288,24 @@ def profile_text(blocks, values, guards):
                      for guard, line in blocks if guard is None or guard in guards).strip()
 
 
+def check_uninstall_runbook(root):
+    """Check the presence of manual shell steps and the two documented entry points.
+
+    :param root: Generated product directory containing README.md and docs/.
+    :raises ValueError: If a command block or required relative link is missing.
+    """
+    guide = root / "docs/UNINSTALL.md"
+    content = guide.read_text(encoding="utf-8")
+    # Inspect Markdown as text. Product validation must never execute teardown commands.
+    fence = r"^ {0,3}(?P<fence>`{3,}|~{3,})(?:bash|sh)[ \t]*\n(?P<body>.*?)^ {0,3}(?P=fence)[ \t]*$"
+    bodies = (block["body"] for block in re.finditer(fence, content, re.MULTILINE | re.DOTALL))
+    require(any(line.strip() and not line.lstrip().startswith("#")
+                for body in bodies for line in body.splitlines()), guide, "missing manual shell commands in a bash or sh fence")
+    for source, target in ((root / "README.md", "docs/UNINSTALL.md"), (root / "docs/OPERATIONS.md", "UNINSTALL.md")):
+        link = rf"\[[^\]\n]+\]\((?:\./)?{re.escape(target)}(?:#[^\s)]*)?\)"
+        require(re.search(link, source.read_text(encoding="utf-8")), source, f"missing relative link to {target}")
+
+
 def check_product(root, r, blocks, values, guards):
     """Check required product documents against a validated selection.
 
@@ -306,6 +324,7 @@ def check_product(root, r, blocks, values, guards):
     for name in required:
         file = root / name
         require(file.is_file() and file.read_text(encoding="utf-8").strip(), file, "missing or empty")
+    check_uninstall_runbook(root)
     agents = root / "AGENTS.md"
     baseline = (KIT / r["agents_template"]).read_text(encoding="utf-8").rstrip("\n").splitlines()
     actual_lines = agents.read_text(encoding="utf-8").splitlines()

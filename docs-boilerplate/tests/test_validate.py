@@ -52,6 +52,9 @@ class KitTests(unittest.TestCase):
             file = root / name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text("Fixture document\n", encoding="utf-8")
+        (root / "README.md").write_text("[Manual uninstall](docs/UNINSTALL.md)\n", encoding="utf-8")
+        (root / "docs/OPERATIONS.md").write_text("[Manual uninstall](UNINSTALL.md)\n", encoding="utf-8")
+        (root / "docs/UNINSTALL.md").write_text("Verify the fixture host identity.\n\n```bash\nid -u\n```\n", encoding="utf-8")
         shutil.copyfile(v.KIT / self.registry["agents_template"], root / "AGENTS.md")
         (root / "docs/DECISIONS.md").write_text(values["master_fingerprint"], encoding="utf-8")
         (root / self.registry["profile_output"]).write_text(
@@ -114,7 +117,7 @@ class KitTests(unittest.TestCase):
                     with (root / "docs/PROFILE.md").open("a", encoding="utf-8") as stream:
                         stream.write("\n| PostgreSQL | unexpected |\n")
                 elif kind == "placeholder":
-                    (root / "README.md").write_text("{{service_id}}", encoding="utf-8")
+                    (root / "README.md").write_text("[Manual uninstall](docs/UNINSTALL.md)\n{{service_id}}", encoding="utf-8")
                 elif kind == "inactive_document":
                     (root / "docs/DATABASE.md").write_text("Unexpected", encoding="utf-8")
                 elif kind == "missing_stack":
@@ -137,6 +140,21 @@ class KitTests(unittest.TestCase):
             agents.write_text("\n".join(line for line in baseline.splitlines() if "Long lines are acceptable." not in line) + local, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "complete agent instructions"):
                 v.check_product(root, self.registry, self.blocks, values, guards)
+
+    def test_uninstall_runbook_contract(self):
+        """Reject guides without command lines and links pointing to the kit instead of the product."""
+        for path, text, error in (
+            ("docs/UNINSTALL.md", "See the lifecycle guide.", "missing manual shell"),
+            ("docs/UNINSTALL.md", "```sh\n# work in progress\n```", "missing manual shell"),
+            ("README.md", "[Instructions](docs-boilerplate/UNINSTALL.md)", "missing relative link"),
+            ("docs/OPERATIONS.md", "[Instructions](docs/UNINSTALL.md)", "missing relative link"),
+        ):
+            with self.subTest(path=path, text=text), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                values, guards = self.render(root, self.data)
+                (root / path).write_text(text, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, error):
+                    v.check_product(root, self.registry, self.blocks, values, guards)
 
     def test_required_development_deliverables(self):
         """Reject missing or empty development records for every product profile.

@@ -38,7 +38,7 @@ Every authored non-HTML language requires thorough standard IDE-readable in-code
 
 No line-length limits apply to coding, documentation, formatting, linting or tests. Long lines are acceptable; disable width-based rules and automatic hard wrapping.
 
-Install and update must be idempotent. Initialize selected resources on install and complete required config and database migrations before activating dependent code on update. One backend deployment owns the active virtual environment and runs its systemd service as the project account.
+Install and update must be idempotent. Initialize selected resources on install and complete required config and database migrations before activating dependent code on update. When retiring a managed file, append the incoming numeric release version to its complete name as in `worker.ini.removed-in-v-2-4-1.backup` for version 2.4.1. Track each remaining backup for manual removal via `docs/UNINSTALL.md`. One backend deployment owns the active virtual environment and runs its systemd service as the project account.
 
 | Interface | Ownership |
 | --- | --- |

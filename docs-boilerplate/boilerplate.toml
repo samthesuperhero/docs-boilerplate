@@ -50,7 +50,7 @@ choices = ["active", "disabled"]
 
 [fields.target_releases]
 type = "text_list"
-minimum_major = { RHEL = 10, "CentOS Stream" = 10, "Fedora Server" = 44 }
+minimum_major = { RHEL = 9, "CentOS Stream" = 9, "Fedora Server" = 43 }
 
 [fields.master_fingerprint]
 type = "fingerprint"

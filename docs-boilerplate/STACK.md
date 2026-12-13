@@ -4,7 +4,7 @@ This stack IS STRICT. Capability selection enables only the corresponding rows b
 
 | Layer | Required technology and version policy | Scope |
 | --- | --- | --- |
-| Host OS | RHEL >=10; current stable CentOS Stream (10 baseline); current stable Fedora Server (44 baseline). Verify current releases at instantiation and record exact release/architecture. | Always. No Debian/Ubuntu, CentOS Linux EOL releases, containers replacing the host contract, or other deployment OS. New releases require review and verification on the selected hosts. The dedicated host test package remains optional. |
+| Host OS | RHEL >=9; CentOS Stream >=9; Fedora Server >=43. Verify current support at instantiation and record exact release/architecture. | Always. No Debian/Ubuntu, CentOS Linux EOL releases, containers replacing the host contract, or other deployment OS. New releases require review and verification on the selected hosts. The dedicated host test package remains optional. |
 | Host platform | Bash >=5, Git >=2, systemd >=252, native DNF >=4 and RPM >=4, distro coreutils/util-linux and CA trust packages | Use the selected distribution's supported signed packages and backports; record exact package NEVRAs and repository IDs per target. Never replace system components to force an upstream version. |
 | Backend | CPython >=3.13; standard-library asyncio, configparser, logging, venv and tomllib | One backend deployment, one active release venv, one systemd unit. Select and record one Python minor per product. No automatic minor upgrades. |
 | Packaging | pip >=25; setuptools >=80 and wheel >=0.45 | PEP 517 setuptools build, pyproject.toml, src layout; lock build tools as well as runtime packages. Build from reviewed source in an isolated development/build environment. |

@@ -32,7 +32,7 @@ class KitTests(unittest.TestCase):
                 "deliverable": "Worker", "first_operation": "Process one item",
                 "process_layout": "One asyncio process",
                 "selinux_mode": "disabled",
-                "target_releases": ["RHEL 10", "CentOS Stream 10", "Fedora Server 44"],
+                "target_releases": ["RHEL 9", "CentOS Stream 9", "Fedora Server 43"],
                 "master_fingerprint": v.kit_fingerprint(v.KIT),
             },
             "features": dict.fromkeys(self.registry["features"], False),

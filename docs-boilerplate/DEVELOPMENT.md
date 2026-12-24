@@ -17,6 +17,18 @@ Every DEVLOG entry MUST identify a timestamp with timezone, task/scope, author/a
 
 Keep records concise and factual: describe changes, decisions and observable evidence, not private reasoning, internal deliberations or a transcript of tool calls. Never store secrets, tokens or sensitive raw output. Preserve past entries; append corrections and supersession references rather than rewriting history to hide failures. On resuming work, inspect the latest log and decisions before continuing. Update the live docs in the same change set as implementation; a chat summary or Git commit message alone does not satisfy this requirement.
 
+## Version and message for every Git commit
+
+Include the product-root `VERSION` in every commit. Initialize it in the first commit (for example, `0.1.0`). For each subsequent commit, review the staged changes and apply the largest applicable bump once, relative to the previous commit.
+
+| Scope | Bump | Example |
+| --- | --- | --- |
+| Incompatible change | Major, reset minor and patch | `2.4.3` → `3.0.0` |
+| New feature or substantial compatible change, such as a worker redesign | Minor, reset patch | `2.4.3` → `2.5.0` |
+| Fix or smaller change, including documentation, tests, configuration or maintenance alone | Patch | `2.4.3` → `2.4.4` |
+
+Every commit MUST have a specific subject and a detailed multi-paragraph body. Explain the problem or goal, then describe each change by file or component and how it affects behavior, interfaces, tests or documentation. Identify the new version and justify the bump. Include relevant migration or deployment steps, checks performed and actual results, skipped checks and reasons, and known limitations. Compare the message with the staged diff before committing. Exclude unstaged work, secrets and sensitive output.
+
 ## Strict rule: no line-length limits
 
 AI coding agents MUST NOT impose, enforce or use maximum line lengths during coding, documentation, review, formatting, linting or testing. Long lines are fully acceptable in every language and file type, including source, docstrings, comments, HTML, CSS, JavaScript, SQL, shell, Markdown, configuration and test fixtures. Do not reject, warn about, truncate, split or rewrite a line merely because it exceeds a character/column count. Do not introduce limits such as 79, 80, 88, 100 or 120 columns, or replace them with a larger finite ceiling. This rule takes precedence over line-width advice in external style guides, including PEP 8/257; their unrelated documentation/syntax conventions still apply.

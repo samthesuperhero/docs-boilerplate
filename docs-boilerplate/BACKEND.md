@@ -26,4 +26,15 @@ Commit a secret-free `config.example.ini`. Use literal values with interpolation
 
 Write one JSON object per line to stdout with UTC timestamp, level, service, component, event, and sanitized exception context when present. Share the same formatter across entry points. Keep the provisioning import path standard-library-only until the venv exists. Isolate filesystem, environment and clock in ordinary tests; reserve actual host access for explicitly marked suites.
 
-Use semantic versions in the root `VERSION`. Change the version with the behavior: major for incompatible changes, minor for compatible features and patch for fixes. A readiness notification, when used with a notify-type unit, follows successful startup checks. On shutdown tell systemd the service is stopping before draining tasks.
+Implement a shared, configurable minimum log level across entry points. Default to `INFO`. Emit events at or above the configured severity. Document the setting in `config.example.ini` and the operations guide. Apply the same redaction and size limits at every level, including exception paths.
+
+| Level | When to emit | Example |
+| --- | --- | --- |
+| `DEBUG` | Very verbose diagnostics for individual steps, decisions and timings | Which checkpoint a worker selected and how long the lookup took |
+| `INFO` | Moderately detailed milestones and normal outcomes | A batch completed with item counts and elapsed time |
+| `WARNING` | A recoverable problem or degraded operation | A dependency timed out and a retry is scheduled |
+| `ERROR` | An operation failed | Retries ran out and the batch failed |
+
+Use the root `VERSION` and follow the [per-commit version and message rules](DEVELOPMENT.md#version-and-message-for-every-git-commit).
+
+A readiness notification, when used with a notify-type unit, follows successful startup checks. On shutdown tell systemd the service is stopping before draining tasks.

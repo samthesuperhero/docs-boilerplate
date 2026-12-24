@@ -10,6 +10,15 @@
 - Maintain `docs/DEVLOG.md`, `docs/DECISIONS.md` and `docs/DEVELOPMENT.md` from initialization onward. Record decisions and their rationale, actions taken, affected files, checks and actual results, failures, skipped checks and unresolved work before each handoff. Keep secrets out of records.
 - Keep the product README, architecture, operations, stack, selected values, generated profile and enabled interface docs synchronized with code and tests. Distinguish planned work from verified behavior. Follow `docs-boilerplate/DEVELOPMENT.md` for the full record and review requirements.
 
+## Prepare every Git commit
+
+- Include a product-root `VERSION` update in every commit. Set the initial version on the first commit. Bump minor for new features or substantial compatible changes, patch for smaller changes including fixes, tests and documentation, and major for incompatible changes.
+- Write a specific subject and a detailed multi-paragraph body for every commit. Review the staged diff and explain all changes by component, their purpose and impact, the version choice, verification results and any skipped checks. Follow `docs-boilerplate/DEVELOPMENT.md`.
+
+## Implement levelled logging
+
+Use a configurable minimum severity across entry points. Emit very detailed diagnostics at `DEBUG`, moderately detailed operational milestones and outcomes at `INFO` (default), recoverable problems at `WARNING` and failed operations at `ERROR`. Test filtering and redaction at every level as specified in `docs-boilerplate/BACKEND.md`.
+
 ## Document and check the source
 
 - Thoroughly document every developer-facing construct in every authored language except HTML, including internal objects, functions, classes, methods, parameters, fields, fixtures, scripts and migrations. Use standard IDE-readable docstrings or native documentation comments at the definition. Explain cross-module contracts, inputs, outputs, units, side effects and failure behavior. Embedded JavaScript and CSS follow their own language rules.
